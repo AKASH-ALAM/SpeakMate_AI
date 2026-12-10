@@ -17,7 +17,8 @@ abstract interface class PreferencesKeyValueStore {
 class SharedPreferencesAsyncStore implements PreferencesKeyValueStore {
   SharedPreferencesAsync? _cachedPrefs;
 
-  SharedPreferencesAsync get _prefs => _cachedPrefs ??= SharedPreferencesAsync();
+  SharedPreferencesAsync get _prefs =>
+      _cachedPrefs ??= SharedPreferencesAsync();
 
   @override
   Future<bool?> getBool(String key) => _prefs.getBool(key);
@@ -110,14 +111,17 @@ class LocalLearnerPreferencesRepository
 
     return LearnerPreferences(
       onboardingCompleted:
-          onboardingCompleted ?? LearnerPreferences.defaults.onboardingCompleted,
+          onboardingCompleted ??
+          LearnerPreferences.defaults.onboardingCompleted,
       goal: LearningGoal.fromStorageKey(goalKey),
       startingLevel: StartingLevelChoice.fromStorageKey(startingLevelKey),
       dailyTarget: DailyStudyTarget.fromStorageKey(dailyTargetKey),
       banglaExplanationsEnabled:
-          banglaEnabled ?? LearnerPreferences.defaults.banglaExplanationsEnabled,
+          banglaEnabled ??
+          LearnerPreferences.defaults.banglaExplanationsEnabled,
       preferNonRecordingMode:
-          nonRecordingMode ?? LearnerPreferences.defaults.preferNonRecordingMode,
+          nonRecordingMode ??
+          LearnerPreferences.defaults.preferNonRecordingMode,
       leaderboardOptIn:
           leaderboardOptIn ?? LearnerPreferences.defaults.leaderboardOptIn,
     );

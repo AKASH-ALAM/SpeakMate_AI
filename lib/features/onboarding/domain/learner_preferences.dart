@@ -109,7 +109,8 @@ enum DailyStudyTarget {
     minutes: 25,
     storageKey: '25_min',
     titleEn: '25 minutes / day — Balanced Lesson',
-    subtitleBn: 'লিসেনিং, উচ্চারণ, শ্যাডোয়িং ও স্পিকিংয়ের পূর্ণাঙ্গ দৈনিক পাঠ।',
+    subtitleBn:
+        'লিসেনিং, উচ্চারণ, শ্যাডোয়িং ও স্পিকিংয়ের পূর্ণাঙ্গ দৈনিক পাঠ।',
     isRecommended: true,
   ),
   minutes35(

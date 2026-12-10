@@ -8,10 +8,7 @@ import 'package:speakmate_ai/features/onboarding/application/onboarding_provider
 import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
-  const OnboardingScreen({
-    super.key,
-    this.onCompleted,
-  });
+  const OnboardingScreen({super.key, this.onCompleted});
 
   final VoidCallback? onCompleted;
 
@@ -28,7 +25,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   String? _saveError;
 
   LearningGoal _goal = LearnerPreferences.defaults.goal;
-  StartingLevelChoice _startingLevel = LearnerPreferences.defaults.startingLevel;
+  StartingLevelChoice _startingLevel =
+      LearnerPreferences.defaults.startingLevel;
   DailyStudyTarget _dailyTarget = LearnerPreferences.defaults.dailyTarget;
   bool _banglaEnabled = LearnerPreferences.defaults.banglaExplanationsEnabled;
   bool _preferNonRecordingMode =
@@ -230,10 +228,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       children: [
         Semantics(
           header: true,
-          child: Text(
-            titleEn,
-            style: theme.textTheme.headlineSmall,
-          ),
+          child: Text(titleEn, style: theme.textTheme.headlineSmall),
         ),
         if (_banglaEnabled) ...[
           const SizedBox(height: AppSpacing.xs),
@@ -403,8 +398,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           theme: theme,
           colorScheme: colorScheme,
           titleEn: 'Privacy & accessibility controls',
-          subtitleBn:
-              'আপনার গোপনীয়তা ও অনুশীলনের সুবিধা নিজের মতো সেট করুন।',
+          subtitleBn: 'আপনার গোপনীয়তা ও অনুশীলনের সুবিধা নিজের মতো সেট করুন।',
         ),
         const SizedBox(height: AppSpacing.lg),
         Card(
