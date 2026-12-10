@@ -31,8 +31,9 @@ The learner should complete **7 lesson days**, then take a **weekly exam**. Repe
 | Topic | Current proposal | Status |
 |---|---|---|
 | Working name | SpeakMate (Dart package: `speakmate_ai`) | Approved as provisional working name by owner (2026-12-11) |
-| State management | Evaluate Riverpod | Needs validation |
-| Navigation | Evaluate GoRouter | Needs validation |
+| State management | Riverpod (`flutter_riverpod: ^3.3.2`, manual `Notifier`/`AsyncNotifier` without codegen) | Approved (2026-12-11) |
+| Navigation | GoRouter (`go_router: ^17.5.0`, `StatefulShellRoute.indexedStack`) | Approved (2026-12-11) |
+| Local preferences storage | `shared_preferences: ^2.5.6` (`SharedPreferencesAsync` behind repository abstraction) | Approved for local onboarding/device settings (2026-12-11) |
 | Static lesson audio | Generate with a suitable TTS provider, review, cache and store | Needs validation |
 | English voice accent | Start with one clear, consistent accent; choose after listening tests | Needs owner decision |
 | Bangla audio | Use reviewed Bangladesh-native recordings if no natural `bn-BD` TTS is suitable | Needs validation |
