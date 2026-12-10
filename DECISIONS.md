@@ -1,0 +1,44 @@
+# Product and Technical Decisions
+
+This file records decisions so the agent does not silently reinterpret them. Use `Proposed`, `Approved`, or `Needs validation` for each entry.
+
+## Approved product direction
+
+| Topic | Decision | Status |
+|---|---|---|
+| App concept | Original structured English-learning app with an integrated AI Tutor | Approved |
+| Initial audience | Bangla-speaking learners improving practical English | Approved |
+| Platforms | Android and iOS | Approved |
+| Client technology | Flutter/Dart | Approved |
+| IDE | Google Antigravity | Approved |
+| AI direction | Gemini for AI-assisted content and conversational tutor | Approved in principle; API details need validation |
+| Backend direction | Supabase | Proposed; confirm architecture and current pricing before production |
+| Course approach | CEFR-inspired Pre-A1, A1, A2, B1, B2, C1 progression | Approved as a curriculum design target; not a certification claim |
+| Daily practice | Listening, shadowing, tongue twister, pronunciation, vocabulary, grammar, reading, writing and AI roleplay | Approved |
+| Assessment | Weekly assessment after each 7-day learning block; comprehensive monthly assessment covering all four blocks | Approved concept; calendar scheduling to be implemented carefully |
+| Gamification | XP, streaks, badges, leagues and leaderboard | Approved concept; XP is separate from proficiency score |
+| Content | Original AI-assisted content with human review | Approved |
+| Bangla | Natural Bangladesh Bangla (`bn-BD`) | Approved |
+| Local version control | Local Git repository initialized (`git init`); manual/approved commits only | Approved (2026-12-11) |
+| Local device testing | Option B: Test daily directly on physical Android phone via ADB (USB/Wi-Fi) without Android Studio, emulators, or local Xcode; keep `ios/` code maintained for later Xcode/CI testing | Approved (2026-12-11) |
+
+## Important scheduling clarification
+
+The learner should complete **7 lesson days**, then take a **weekly exam**. Repeat this for four learning weeks. After the fourth weekly block, take a **monthly comprehensive exam** covering all four blocks. This is a 4-week learning cycle with assessment days, not necessarily a fixed 28-calendar-day month. Do not remove a lesson day to force the exam into Day 7. The product owner can later choose a calendar-month schedule if desired.
+
+## Proposed / needs validation
+
+| Topic | Current proposal | Status |
+|---|---|---|
+| Working name | SpeakMate (Dart package: `speakmate_ai`) | Approved as provisional working name by owner (2026-12-11) |
+| State management | Evaluate Riverpod | Needs validation |
+| Navigation | Evaluate GoRouter | Needs validation |
+| Static lesson audio | Generate with a suitable TTS provider, review, cache and store | Needs validation |
+| English voice accent | Start with one clear, consistent accent; choose after listening tests | Needs owner decision |
+| Bangla audio | Use reviewed Bangladesh-native recordings if no natural `bn-BD` TTS is suitable | Needs validation |
+| Voice storage | Do not retain raw learner audio by default | Approved privacy principle |
+| Monetization | Defer until core learning experience and API costs are measured | Proposed |
+
+## Change protocol
+
+Before changing an approved decision, explain the reason, user impact, cost/security implications, and alternatives. Ask the owner to approve the change. Record the decision and date here.
