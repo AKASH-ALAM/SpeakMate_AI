@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speakmate_ai/app/app.dart';
 
@@ -6,7 +7,7 @@ void main() {
   testWidgets('launches SpeakMate on Course tab with natural Bangla subtitle', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const SpeakMateApp());
+    await tester.pumpWidget(const ProviderScope(child: SpeakMateApp()));
 
     expect(find.text('SpeakMate'), findsOneWidget);
     expect(find.text('Structured English Course'), findsOneWidget);
@@ -22,7 +23,7 @@ void main() {
   testWidgets('switches across all four bottom navigation destinations', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const SpeakMateApp());
+    await tester.pumpWidget(const ProviderScope(child: SpeakMateApp()));
 
     await tester.tap(find.text('Lesson'));
     await tester.pumpAndSettle();
@@ -54,7 +55,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      await tester.pumpWidget(const SpeakMateApp());
+      await tester.pumpWidget(const ProviderScope(child: SpeakMateApp()));
       expect(tester.takeException(), isNull);
 
       for (final label in const ['Lesson', 'AI Tutor', 'Progress', 'Course']) {
