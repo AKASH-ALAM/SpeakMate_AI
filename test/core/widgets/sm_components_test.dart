@@ -78,53 +78,55 @@ void main() {
     'SmSelectionCard exposes selected semantics and distinct check/radio icons',
     (WidgetTester tester) async {
       final semanticsHandle = tester.ensureSemantics();
-      addTearDown(semanticsHandle.dispose);
+      try {
+        var selected = false;
 
-      var selected = false;
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          home: StatefulBuilder(
-            builder: (context, setState) {
-              return Scaffold(
-                body: SmSelectionCard(
-                  title: 'Everyday Conversation',
-                  subtitle: 'দৈনন্দিন ইংরেজি কথোপকথন ও আত্মবিশ্বাস বাড়ানো।',
-                  badgeText: 'Recommended',
-                  leadingIcon: Icons.chat_bubble_outline,
-                  isSelected: selected,
-                  onTap: () => setState(() => selected = !selected),
-                ),
-              );
-            },
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: StatefulBuilder(
+              builder: (context, setState) {
+                return Scaffold(
+                  body: SmSelectionCard(
+                    title: 'Everyday Conversation',
+                    subtitle: 'দৈনন্দিন ইংরেজি কথোপকথন ও আত্মবিশ্বাস বাড়ানো।',
+                    badgeText: 'Recommended',
+                    leadingIcon: Icons.chat_bubble_outline,
+                    isSelected: selected,
+                    onTap: () => setState(() => selected = !selected),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-      );
+        );
 
-      expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
-      expect(find.byIcon(Icons.check_circle), findsNothing);
+        expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
+        expect(find.byIcon(Icons.check_circle), findsNothing);
 
-      final semanticsFinder = find.descendant(
-        of: find.byType(SmSelectionCard),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Semantics && widget.properties.button == true,
-        ),
-      );
-      expect(
-        tester.widget<Semantics>(semanticsFinder).properties.selected,
-        isFalse,
-      );
+        final semanticsFinder = find.descendant(
+          of: find.byType(SmSelectionCard),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Semantics && widget.properties.button == true,
+          ),
+        );
+        expect(
+          tester.widget<Semantics>(semanticsFinder).properties.selected,
+          isFalse,
+        );
 
-      await tester.tap(find.byType(SmSelectionCard));
-      await tester.pump();
+        await tester.tap(find.byType(SmSelectionCard));
+        await tester.pump();
 
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
-      expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
-      expect(
-        tester.widget<Semantics>(semanticsFinder).properties.selected,
-        isTrue,
-      );
+        expect(find.byIcon(Icons.check_circle), findsOneWidget);
+        expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
+        expect(
+          tester.widget<Semantics>(semanticsFinder).properties.selected,
+          isTrue,
+        );
+      } finally {
+        semanticsHandle.dispose();
+      }
     },
   );
 
