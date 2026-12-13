@@ -21,6 +21,7 @@ This file records decisions so the agent does not silently reinterpret them. Use
 | Bangla | Natural Bangladesh Bangla (`bn-BD`) | Approved |
 | Local version control | Local Git repository initialized (`git init`); manual/approved commits only | Approved (2026-12-11) |
 | Local device testing | Option B: Test daily directly on physical Android phone via ADB (USB/Wi-Fi) without Android Studio, emulators, or local Xcode; keep `ios/` code maintained for later Xcode/CI testing | Approved (2026-12-11) |
+| Local web preview | Flutter `web/` target scaffolded for local UI/flow preview in desktop Chrome (`http://localhost:8080` / `flutter run -d chrome`) and iPhone Safari over LAN (`http://<mac-lan-ip>:8080`); Android and iOS remain the primary production platforms | Approved (2026-12-14) |
 
 ## Important scheduling clarification
 
