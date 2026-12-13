@@ -158,16 +158,23 @@ class InMemoryLearnerPreferencesRepository
     implements LearnerPreferencesRepository {
   InMemoryLearnerPreferencesRepository({
     LearnerPreferences initial = LearnerPreferences.defaults,
+    this.failOnLoad = false,
     this.failOnSave = false,
   }) : _current = initial;
 
   LearnerPreferences _current;
+  bool failOnLoad;
   bool failOnSave;
 
   LearnerPreferences get current => _current;
 
   @override
-  Future<LearnerPreferences> load() async => _current;
+  Future<LearnerPreferences> load() async {
+    if (failOnLoad) {
+      throw Exception('Simulated load failure');
+    }
+    return _current;
+  }
 
   @override
   Future<void> save(LearnerPreferences preferences) async {

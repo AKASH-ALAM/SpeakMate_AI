@@ -2,33 +2,49 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speakmate_ai/app/app.dart';
+import 'package:speakmate_ai/features/onboarding/application/onboarding_providers.dart';
+import 'package:speakmate_ai/features/onboarding/data/local_learner_preferences_repository.dart';
+import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
+
+ProviderScope _buildOnboardedApp() {
+  final repo = InMemoryLearnerPreferencesRepository(
+    initial: const LearnerPreferences(onboardingCompleted: true),
+  );
+  return ProviderScope(
+    overrides: [learnerPreferencesRepositoryProvider.overrideWithValue(repo)],
+    child: const SpeakMateApp(),
+  );
+}
 
 void main() {
-  testWidgets('launches SpeakMate on Course tab with natural Bangla subtitle', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const ProviderScope(child: SpeakMateApp()));
+  testWidgets(
+    'launches SpeakMate on Course tab with A1 path and natural Bangla subtitle',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(_buildOnboardedApp());
+      await tester.pumpAndSettle();
 
-    expect(find.text('SpeakMate'), findsOneWidget);
-    expect(find.text('Structured English Course'), findsOneWidget);
-    expect(
-      find.text(
-        'ধাপে ধাপে ইংরেজি শেখার কোর্স ও ২৮ দিনের A1 স্টার্টার প্ল্যান শীঘ্রই যুক্ত হবে।',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Daily Lesson Player'), findsNothing);
-  });
+      expect(find.text('SpeakMate'), findsOneWidget);
+      expect(find.text('A1 Everyday English Path'), findsOneWidget);
+      expect(
+        find.text(
+          'দৈনন্দিন জীবনে ইংরেজি শোনা ও কথা বলার ৪ সপ্তাহের গাইডেড কোর্স।',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Daily Lesson Player'), findsNothing);
+    },
+  );
 
   testWidgets('switches across all four bottom navigation destinations', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ProviderScope(child: SpeakMateApp()));
+    await tester.pumpWidget(_buildOnboardedApp());
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Lesson'));
     await tester.pumpAndSettle();
     expect(find.text('Daily Lesson Player'), findsOneWidget);
-    expect(find.text('Structured English Course'), findsNothing);
+    expect(find.text('A1 Everyday English Path'), findsNothing);
 
     await tester.tap(find.text('AI Tutor'));
     await tester.pumpAndSettle();
@@ -42,7 +58,7 @@ void main() {
 
     await tester.tap(find.text('Course'));
     await tester.pumpAndSettle();
-    expect(find.text('Structured English Course'), findsOneWidget);
+    expect(find.text('A1 Everyday English Path'), findsOneWidget);
   });
 
   testWidgets(
@@ -55,7 +71,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      await tester.pumpWidget(const ProviderScope(child: SpeakMateApp()));
+      await tester.pumpWidget(_buildOnboardedApp());
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
       for (final label in const ['Lesson', 'AI Tutor', 'Progress', 'Course']) {

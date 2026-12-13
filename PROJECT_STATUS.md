@@ -5,8 +5,8 @@
 ## Current state
 
 - Project: SpeakMate (provisional working name approved 2026-12-11; Dart package: `speakmate_ai`)
-- Stage: **Stage 2 in progress — Tasks 2.1 & 2.2 completed (Design System + 4-Step Onboarding & Learner Preferences)**
-- Implementation status: Stage 1 foundation + Stage 2 Task 2.1 design system + Stage 2 Task 2.2 onboarding vertical slice complete (`LearnerPreferences`, lazy `SharedPreferencesAsync` + in-memory adapters, Riverpod 3 `LearnerPreferencesNotifier`, and responsive 4-step privacy-first `OnboardingScreen` implemented with `16/16` passing tests and `app-debug.apk` verified).
+- Stage: **Stage 2 completed — Tasks 2.1, 2.2, 2.3 & 2.4 verified; ready for Stage 3**
+- Implementation status: Stage 1 foundation + full Stage 2 product shell & onboarding vertical slice complete (design tokens, reusable primitives, local `LearnerPreferences` persistence, 4-step privacy-first `OnboardingScreen`, declarative `GoRouter` shell with `/loading` & `/onboarding` redirect guard, mock 33-node 4-week A1 `CoursePathScreen` with live `LearnerPreferencesSheet` & `PathNodePreviewSheet`, `25/25` passing tests including dark mode & `320x568` at `1.8x` text scale, and `app-debug.apk` verified).
 - Platforms: Android and iOS
 - Initial audience: Bangla-speaking English learners
 - Preferred stack: Flutter/Dart + Riverpod + GoRouter + Supabase + Gemini; validate backend/AI details before Stages 5–6.
@@ -27,6 +27,7 @@
 - [x] Reclaimed ~28.4 GiB disk space (`645 MiB` → `29 GiB` free; later `30 GiB` after owner removed `Xcode.app`) by removing unused emulators (`Pixel_9`, `.Genymobile`), superseded 2025 Gradle wrappers/caches, old NDK 27, uninstalled 2024–2025 non-Rider JetBrains leftovers, duplicate 2025 JDKs, and Homebrew cache — preserving 100% of C#/.NET Core/Rider tools and active Flutter Android toolchain.
 - [x] Stage 2, Task 2.1: Validated and added `flutter_riverpod` (`^3.3.2`), `go_router` (`^17.5.0`), and `shared_preferences` (`^2.5.6`); built SpeakMate semantic color/spacing/typography tokens (`SpeakMateSemanticColors`, `AppSpacing`, `AppTypography`) and reusable accessible UI primitives (`SmPrimaryButton`, `SmSecondaryButton`, `SmSelectionCard`, `SmLabeledProgressBar`, `SmStatusChip`) with `8/8` passing tests and `app-debug.apk` build verification.
 - [x] Stage 2, Task 2.2: Built Onboarding & Learner Preferences vertical slice (`LearnerPreferences`, `LearnerPreferencesRepository`, lazy `SharedPreferencesAsync` + `InMemoryKeyValueStore` adapters, Riverpod 3 `LearnerPreferencesNotifier`, and responsive 4-step privacy-first `OnboardingScreen`) with `16/16` passing tests (including `320x568` at `1.8x` text scale and save-error recovery) and `app-debug.apk` verified.
+- [x] Stage 2, Tasks 2.3 & 2.4: Wired declarative `GoRouter` (`StatefulShellRoute.indexedStack` + `/loading` startup/retry screen & `/onboarding` redirect guard via `appRouterProvider`), built the 33-node 4-week A1 Course Path vertical slice (`CoursePathOverview`, `MockLearningPathRepository`, 28 daily lessons + 4 weekly exams + 1 monthly comprehensive exam, `CoursePathScreen`, `PathNodeCard`, `PathNodePreviewSheet` with 100-mark 8-category blueprint, and live `LearnerPreferencesSheet`), and verified end-to-end flow, dark mode, semantics, touch targets, and `320x568` @ `1.8x` text-scale layouts with `25/25` passing tests and `app-debug.apk` (`38.4s`).
 - [ ] Live `flutter run` smoke check on connected physical Android phone (awaiting phone connection via USB/Wireless Debugging).
 
 ## Verified environment summary (2026-12-11)
@@ -35,7 +36,7 @@
 - **Flutter & Dart**: Flutter `3.41.7` (stable) / bundled Dart `3.11.5` at `/opt/homebrew/share/flutter`.
 - **Java / Android Build Toolchain**: OpenJDK `17.0.15` LTS (`/Users/akash/Library/Java/JavaVirtualMachines/ms-17.0.15/Contents/Home`), Gradle `8.14`, NDK `28.2.13676358`, Android SDK `36.1.0`, and `platform-tools/adb` verified healthy (`flutter build apk --debug` succeeded in `7.4s`).
 - **Device Testing Workflow (Option B)**: Daily live testing directly on the owner's physical Android phone via ADB (USB or Wireless Debugging). Android Studio and emulators are not used; `ios/` code remains maintained in the repo for future Xcode/CI builds.
-- **Git**: Local repository initialized via `/opt/homebrew/bin/git init` (no commits yet).
+- **Git**: Local repository on `master` synced with `origin/master` (manual/owner-approved commits only).
 
 ## Current blockers / decisions needed
 
@@ -47,7 +48,7 @@
 
 ## Next task — exactly one
 
-**Stage 2, Task 2.3 — Declarative GoRouter Shell + Onboarding Redirect Guard & Mock 4-Week A1 Course Path Screen** — wire `GoRouter` (`StatefulShellRoute.indexedStack` + `/loading` & `/onboarding` redirect guard via `learnerPreferencesProvider`), implement `CoursePathOverview` & `MockLearningPathRepository` with all 28 A1 lesson days + 4 weekly exams + 1 monthly comprehensive exam (33 nodes), build `CoursePathScreen` with Preferences editor & Lesson/Exam preview sheet, and add Stage 2 Task 2.4 end-to-end flow and responsive/accessibility tests.
+**Stage 3, Task 3.1 — Lesson Domain Schema, Validation & Sample Reviewed A1 Day 1 Lesson Pack** — define the strict Dart lesson & exercise domain models and schema validator aligned with `docs/DAILY_LESSON_SPEC.md`, `docs/LEARNING_CURRICULUM.md`, and `docs/CONTENT_AUDIO_PIPELINE.md`, author an original local mock A1 Day 1 lesson pack (`Hello and Goodbye`) with natural Bangladesh Bangla (`bn-BD`) explanations and content-review metadata, and add unit tests validating schema integrity and duplicate/prerequisite rules.
 
 Ask before installing tools, changing system configuration, adding packages, enabling billing, or creating paid cloud resources.
 
@@ -60,3 +61,4 @@ Ask before installing tools, changing system configuration, adding packages, ena
 | 2026-12-11 | Environment cleanup & Option B physical Android workflow setup | Completed — Freed ~28.4 GiB (`645 MiB` → `29 GiB` free) with all C#/.NET Core/Rider & active Flutter files preserved; Option B recorded in `DECISIONS.md` | Verified: `df -h /Users/akash` (`29Gi` avail), `ls -ld` on Rider/.dotnet/.nuget/RiderProjects, `flutter test` (`3/3 passed`), `flutter build apk --debug` (`4.1s`, `app-debug.apk` built) |
 | 2026-12-11 | Stage 2, Task 2.1: Dependencies, design tokens & core UI primitives | Completed — Added `flutter_riverpod ^3.3.2`, `go_router ^17.5.0`, `shared_preferences ^2.5.6`; built semantic theme tokens, `ProviderScope` root, and 5 accessible UI widgets; updated `DECISIONS.md` | Verified: `dart format --output=none --set-exit-if-changed lib test` (19 files, 0 changes), `flutter analyze` (`No issues found!`), `flutter test` (`8/8 passed`), `flutter build apk --debug` (`36.2s`, `app-debug.apk` built) |
 | 2026-12-11 | Stage 2, Task 2.2: Onboarding & learner preferences slice | Completed — Implemented `LearnerPreferences` domain, lazy `SharedPreferencesAsync` + in-memory repository, Riverpod 3 `LearnerPreferencesNotifier`, and responsive 4-step privacy-first `OnboardingScreen` | Verified: `dart format --output=none --set-exit-if-changed lib test` (26 files, 0 changes), `flutter analyze` (`No issues found!`), `flutter test` (`16/16 passed`), `flutter build apk --debug` (`7.4s`, `app-debug.apk` built) |
+| 2026-12-14 | Stage 2, Tasks 2.3 & 2.4: GoRouter shell, redirect guard, 33-node A1 Course Path & a11y/responsive checks | Completed — Wired declarative `GoRouter` (`StatefulShellRoute.indexedStack` + `/loading` & `/onboarding` redirect guard), built 33-node mock A1 `CoursePathScreen` (28 lessons + 4 weekly exams + 1 monthly exam), `PathNodePreviewSheet` (100-mark 8-category blueprint), `LearnerPreferencesSheet`, and added end-to-end/responsive/a11y tests | Verified: `dart format --output=none --set-exit-if-changed lib test` (36 files, 0 changes), `flutter analyze` (`No issues found!`), `flutter test` (`25/25 passed`), `flutter build apk --debug` (`38.4s`, `app-debug.apk` built) |
