@@ -2,21 +2,48 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speakmate_ai/app/app.dart';
+import 'package:speakmate_ai/features/lessons/application/lesson_audio_providers.dart';
+import 'package:speakmate_ai/features/lessons/application/lesson_providers.dart';
+import 'package:speakmate_ai/features/lessons/application/lesson_session_notifier.dart';
+import 'package:speakmate_ai/features/lessons/data/local_asset_lesson_repository.dart';
+import 'package:speakmate_ai/features/lessons/domain/lesson_models.dart';
 import 'package:speakmate_ai/features/onboarding/application/onboarding_providers.dart';
 import 'package:speakmate_ai/features/onboarding/data/local_learner_preferences_repository.dart';
 import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
+
+import '../support/fake_lesson_audio_service.dart';
+
+late LessonPack _day1Pack;
 
 ProviderScope _buildOnboardedApp() {
   final repo = InMemoryLearnerPreferencesRepository(
     initial: const LearnerPreferences(onboardingCompleted: true),
   );
   return ProviderScope(
-    overrides: [learnerPreferencesRepositoryProvider.overrideWithValue(repo)],
+    overrides: [
+      learnerPreferencesRepositoryProvider.overrideWithValue(repo),
+      lessonRepositoryProvider.overrideWithValue(
+        InMemoryLessonRepository(<String, LessonPack>{
+          kStarterLessonId: _day1Pack,
+        }),
+      ),
+      lessonAudioServiceFactoryProvider.overrideWithValue(
+        FakeLessonAudioServiceFactory().call,
+      ),
+    ],
     child: const SpeakMateApp(),
   );
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    _day1Pack = await LocalAssetLessonRepository().loadPublishedLesson(
+      kStarterLessonId,
+    );
+  });
+
   testWidgets(
     'launches SpeakMate on Course tab with A1 path and natural Bangla subtitle',
     (WidgetTester tester) async {

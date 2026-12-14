@@ -5,24 +5,51 @@ import 'package:speakmate_ai/app/app.dart';
 import 'package:speakmate_ai/app/theme/app_spacing.dart';
 import 'package:speakmate_ai/core/widgets/sm_button.dart';
 import 'package:speakmate_ai/features/learning_path/presentation/widgets/path_node_card.dart';
+import 'package:speakmate_ai/features/lessons/application/lesson_audio_providers.dart';
+import 'package:speakmate_ai/features/lessons/application/lesson_providers.dart';
+import 'package:speakmate_ai/features/lessons/application/lesson_session_notifier.dart';
+import 'package:speakmate_ai/features/lessons/data/local_asset_lesson_repository.dart';
+import 'package:speakmate_ai/features/lessons/domain/lesson_models.dart';
 import 'package:speakmate_ai/features/onboarding/application/onboarding_providers.dart';
 import 'package:speakmate_ai/features/onboarding/data/local_learner_preferences_repository.dart';
 import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
 
+import '../../support/fake_lesson_audio_service.dart';
+
+late LessonPack _day1Pack;
+
+ProviderScope _buildApp(InMemoryLearnerPreferencesRepository repo) {
+  return ProviderScope(
+    overrides: [
+      learnerPreferencesRepositoryProvider.overrideWithValue(repo),
+      lessonRepositoryProvider.overrideWithValue(
+        InMemoryLessonRepository(<String, LessonPack>{
+          kStarterLessonId: _day1Pack,
+        }),
+      ),
+      lessonAudioServiceFactoryProvider.overrideWithValue(
+        FakeLessonAudioServiceFactory().call,
+      ),
+    ],
+    child: const SpeakMateApp(),
+  );
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    _day1Pack = await LocalAssetLessonRepository().loadPublishedLesson(
+      kStarterLessonId,
+    );
+  });
+
   testWidgets(
     'redirects un-onboarded learners through 4-step onboarding to personalized Course Path',
     (WidgetTester tester) async {
       final repo = InMemoryLearnerPreferencesRepository();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            learnerPreferencesRepositoryProvider.overrideWithValue(repo),
-          ],
-          child: const SpeakMateApp(),
-        ),
-      );
+      await tester.pumpWidget(_buildApp(repo));
       await tester.pumpAndSettle();
 
       // Redirected to /onboarding
@@ -73,14 +100,7 @@ void main() {
         failOnLoad: true,
       );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            learnerPreferencesRepositoryProvider.overrideWithValue(repo),
-          ],
-          child: const SpeakMateApp(),
-        ),
-      );
+      await tester.pumpWidget(_buildApp(repo));
       await tester.pumpAndSettle();
 
       expect(
@@ -104,14 +124,7 @@ void main() {
         initial: const LearnerPreferences(onboardingCompleted: true),
       );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            learnerPreferencesRepositoryProvider.overrideWithValue(repo),
-          ],
-          child: const SpeakMateApp(),
-        ),
-      );
+      await tester.pumpWidget(_buildApp(repo));
       await tester.pumpAndSettle();
 
       // 1. Current lesson preview -> navigate to Lesson tab
@@ -132,6 +145,8 @@ void main() {
       await tester.tap(goToLessonFinder);
       await tester.pumpAndSettle();
       expect(find.text('Daily Lesson Player'), findsOneWidget);
+      expect(find.text('Hello and Goodbye'), findsOneWidget);
+      expect(find.textContaining('You opened Week 1, Day 3'), findsOneWidget);
 
       // Return to Course tab
       await tester.tap(find.text('Course'));
@@ -202,14 +217,7 @@ void main() {
         initial: const LearnerPreferences(onboardingCompleted: true),
       );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            learnerPreferencesRepositoryProvider.overrideWithValue(repo),
-          ],
-          child: const SpeakMateApp(),
-        ),
-      );
+      await tester.pumpWidget(_buildApp(repo));
       await tester.pumpAndSettle();
 
       const courseSubtitleBn =
@@ -267,14 +275,7 @@ void main() {
           ),
         );
 
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              learnerPreferencesRepositoryProvider.overrideWithValue(repo),
-            ],
-            child: const SpeakMateApp(),
-          ),
-        );
+        await tester.pumpWidget(_buildApp(repo));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 

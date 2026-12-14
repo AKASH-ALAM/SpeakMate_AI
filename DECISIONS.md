@@ -22,6 +22,8 @@ This file records decisions so the agent does not silently reinterpret them. Use
 | Local version control | Local Git repository initialized (`git init`); manual/approved commits only | Approved (2026-12-11) |
 | Local device testing | Option B: Test daily directly on physical Android phone via ADB (USB/Wi-Fi) without Android Studio, emulators, or local Xcode; keep `ios/` code maintained for later Xcode/CI testing | Approved (2026-12-11) |
 | Local web preview | Flutter `web/` target scaffolded for local UI/flow preview in desktop Chrome (`http://localhost:8080` / `flutter run -d chrome`) and iPhone Safari over LAN (`http://<mac-lan-ip>:8080`); Android and iOS remain the primary production platforms | Approved (2026-12-14) |
+| Lesson audio playback | `just_audio: ^0.10.6` (MIT; Android/iOS/web; Flutter >=3.27.0) hidden behind an injectable `LessonAudioService`/factory provider so the provider can change; `audioplayers 6.8.1` was rejected because it requires Flutter >=3.44.0 while this project uses Flutter 3.41.7 | Approved (2026-12-14) |
+| Development sample audio | 13 short en-US macOS `say` TTS clips generated from the reviewed Day 1 scripts under `assets/audio/en/a1/w1_d1/`, tagged `Internal macOS TTS sample — draft for controls verification, replace before release`; used only to exercise playback controls | Approved as temporary development samples (2026-12-14) |
 
 ## Important scheduling clarification
 
@@ -35,8 +37,8 @@ The learner should complete **7 lesson days**, then take a **weekly exam**. Repe
 | State management | Riverpod (`flutter_riverpod: ^3.3.2`, manual `Notifier`/`AsyncNotifier` without codegen) | Approved (2026-12-11) |
 | Navigation | GoRouter (`go_router: ^17.5.0`, `StatefulShellRoute.indexedStack`) | Approved (2026-12-11) |
 | Local preferences storage | `shared_preferences: ^2.5.6` (`SharedPreferencesAsync` behind repository abstraction) | Approved for local onboarding/device settings (2026-12-11) |
-| Static lesson audio | Generate with a suitable TTS provider, review, cache and store | Needs validation |
-| English voice accent | Start with one clear, consistent accent; choose after listening tests | Needs owner decision |
+| Static lesson audio | Generate with a suitable TTS provider, review, cache and store; replace the current draft macOS TTS samples with licensed final recordings before release | Needs validation |
+| English voice accent | Start with one clear, consistent accent; choose after listening tests; the current Samantha/Reed en-US clips are placeholders only | Needs owner decision |
 | Bangla audio | Use reviewed Bangladesh-native recordings if no natural `bn-BD` TTS is suitable | Needs validation |
 | Voice storage | Do not retain raw learner audio by default | Approved privacy principle |
 | Monetization | Defer until core learning experience and API costs are measured | Proposed |

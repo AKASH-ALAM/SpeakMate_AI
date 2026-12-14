@@ -75,9 +75,8 @@ class LessonSessionState {
     );
   }
 
-  int get firstTryCorrectCount => stepRecords.values
-      .where((record) => record.correctOnFirstAttempt)
-      .length;
+  int get firstTryCorrectCount =>
+      stepRecords.values.where((record) => record.correctOnFirstAttempt).length;
 
   List<StepAttemptRecord> get reviewRecommendedRecords => <StepAttemptRecord>[
     for (final record in stepRecords.values)

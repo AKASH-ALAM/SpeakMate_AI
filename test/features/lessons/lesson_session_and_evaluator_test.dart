@@ -1,0 +1,409 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:speakmate_ai/features/lessons/application/lesson_session_notifier.dart';
+import 'package:speakmate_ai/features/lessons/data/local_asset_lesson_repository.dart';
+import 'package:speakmate_ai/features/lessons/domain/lesson_answer_evaluator.dart';
+import 'package:speakmate_ai/features/lessons/domain/lesson_models.dart';
+import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const preferences = LearnerPreferences(onboardingCompleted: true);
+  late LessonPack pack;
+
+  setUpAll(() async {
+    pack = await LocalAssetLessonRepository().loadPublishedLesson(
+      kStarterLessonId,
+    );
+  });
+
+  LessonStep stepOf(LessonStepType type) =>
+      pack.steps.firstWhere((step) => step.stepType == type);
+
+  group('LessonAnswerEvaluator normalization and submit guards', () {
+    test(
+      'normalizes case, spacing, curly apostrophes, and edge punctuation',
+      () {
+        expect(
+          LessonAnswerEvaluator.normalizeText(
+            '  I\u2019m   FINE ,  thank you!  ',
+          ),
+          "i'm fine , thank you",
+        );
+        expect(
+          LessonAnswerEvaluator.normalizeText(' GOOD MORNING!!! '),
+          'good morning',
+        );
+        expect(
+          LessonAnswerEvaluator.normalizeText('Nice to meet you.'),
+          'nice to meet you',
+        );
+      },
+    );
+
+    test('canSubmit requires the right input for each interaction type', () {
+      final warmUp = stepOf(LessonStepType.quickRevision);
+      expect(
+        LessonAnswerEvaluator.canSubmit(warmUp, const StepSubmission()),
+        isFalse,
+      );
+      expect(
+        LessonAnswerEvaluator.canSubmit(
+          warmUp,
+          const StepSubmission(selectedOptionIndex: 0),
+        ),
+        isTrue,
+      );
+
+      final dictation = stepOf(LessonStepType.activeListeningDictation);
+      expect(
+        LessonAnswerEvaluator.canSubmit(
+          dictation,
+          const StepSubmission(textResponse: '   '),
+        ),
+        isFalse,
+      );
+      expect(
+        LessonAnswerEvaluator.canSubmit(
+          dictation,
+          const StepSubmission(textResponse: 'Nice to meet you'),
+        ),
+        isTrue,
+      );
+
+      final sentence = stepOf(LessonStepType.sentenceBuilding);
+      expect(
+        LessonAnswerEvaluator.canSubmit(
+          sentence,
+          const StepSubmission(assembledWords: <String>[]),
+        ),
+        isFalse,
+      );
+      expect(
+        LessonAnswerEvaluator.canSubmit(
+          sentence,
+          const StepSubmission(assembledWords: <String>['Nice']),
+        ),
+        isTrue,
+      );
+
+      final throatTwister = stepOf(LessonStepType.tongueTwister);
+      expect(
+        LessonAnswerEvaluator.canSubmit(throatTwister, const StepSubmission()),
+        isFalse,
+      );
+      expect(
+        LessonAnswerEvaluator.canSubmit(
+          throatTwister,
+          const StepSubmission(completedSpeakingAloud: true),
+        ),
+        isTrue,
+      );
+      expect(
+        LessonAnswerEvaluator.canSubmit(
+          throatTwister,
+          const StepSubmission(useNonRecordingFallback: true),
+        ),
+        isFalse,
+      );
+      expect(
+        LessonAnswerEvaluator.canSubmit(
+          throatTwister,
+          const StepSubmission(
+            useNonRecordingFallback: true,
+            selectedOptionIndex: 1,
+          ),
+        ),
+        isTrue,
+      );
+
+      final summary = stepOf(LessonStepType.feedbackAndReview);
+      expect(
+        LessonAnswerEvaluator.canSubmit(summary, const StepSubmission()),
+        isTrue,
+      );
+    });
+  });
+
+  group('LessonAnswerEvaluator per-interaction feedback', () {
+    test('single choice distinguishes correct and incorrect replies', () {
+      final warmUp = stepOf(LessonStepType.quickRevision);
+
+      final correct = LessonAnswerEvaluator.evaluate(
+        warmUp,
+        const StepSubmission(selectedOptionIndex: 0),
+      );
+      expect(correct.isCorrect, isTrue);
+      expect(correct.feedbackEn, contains('Good morning'));
+      expect(correct.expectedAnswerDisplay, isNull);
+
+      final wrong = LessonAnswerEvaluator.evaluate(
+        warmUp,
+        const StepSubmission(selectedOptionIndex: 1),
+      );
+      expect(wrong.isCorrect, isFalse);
+      expect(wrong.expectedAnswerDisplay, 'Good morning!');
+      expect(wrong.feedbackBn, isNotEmpty);
+    });
+
+    test(
+      'dictation accepts case, spacing, and terminal punctuation variants',
+      () {
+        final dictation = stepOf(LessonStepType.activeListeningDictation);
+
+        final correct = LessonAnswerEvaluator.evaluate(
+          dictation,
+          const StepSubmission(textResponse: '  nice   TO meet you. '),
+        );
+        expect(correct.isCorrect, isTrue);
+
+        final wrong = LessonAnswerEvaluator.evaluate(
+          dictation,
+          const StepSubmission(textResponse: 'Nice to see you'),
+        );
+        expect(wrong.isCorrect, isFalse);
+        expect(wrong.expectedAnswerDisplay, 'Nice to meet you');
+      },
+    );
+
+    test('word order matches the assembled sentence, not the bank order', () {
+      final sentence = stepOf(LessonStepType.sentenceBuilding);
+
+      final correct = LessonAnswerEvaluator.evaluate(
+        sentence,
+        const StepSubmission(
+          assembledWords: <String>['Nice', 'to', 'meet', 'you', 'too'],
+        ),
+      );
+      expect(correct.isCorrect, isTrue);
+
+      final wrong = LessonAnswerEvaluator.evaluate(
+        sentence,
+        const StepSubmission(
+          assembledWords: <String>['you', 'Nice', 'too', 'to', 'meet'],
+        ),
+      );
+      expect(wrong.isCorrect, isFalse);
+    });
+
+    test('speaking prompt checks the non-recording fallback choice', () {
+      final twister = stepOf(LessonStepType.tongueTwister);
+
+      final correct = LessonAnswerEvaluator.evaluate(
+        twister,
+        const StepSubmission(
+          useNonRecordingFallback: true,
+          selectedOptionIndex: 1,
+        ),
+      );
+      expect(correct.isCorrect, isTrue);
+      expect(correct.feedbackBn, contains('on'));
+
+      final wrong = LessonAnswerEvaluator.evaluate(
+        twister,
+        const StepSubmission(
+          useNonRecordingFallback: true,
+          selectedOptionIndex: 0,
+        ),
+      );
+      expect(wrong.isCorrect, isFalse);
+      expect(wrong.expectedAnswerDisplay, 'on');
+    });
+
+    test('self-reported speaking practice is accepted with a clear note', () {
+      final twister = stepOf(LessonStepType.tongueTwister);
+
+      final result = LessonAnswerEvaluator.evaluate(
+        twister,
+        const StepSubmission(completedSpeakingAloud: true),
+      );
+      expect(result.isCorrect, isTrue);
+      expect(result.headlineEn, 'Speaking practice logged');
+      expect(result.feedbackEn, contains('Self-practice check'));
+    });
+  });
+
+  group('LessonSessionNotifier progression', () {
+    late ProviderContainer container;
+    late LessonSessionNotifier notifier;
+    late LessonSessionState state;
+
+    setUp(() {
+      container = ProviderContainer();
+      addTearDown(container.dispose);
+      notifier = container.read(lessonSessionProvider.notifier);
+      state = container.read(lessonSessionProvider);
+      container.listen<LessonSessionState>(lessonSessionProvider, (_, next) {
+        state = next;
+      });
+    });
+
+    test('starts on step 1 with an empty session', () {
+      expect(state.lessonId, kStarterLessonId);
+      expect(state.currentStepIndex, 0);
+      expect(state.stepRecords, isEmpty);
+      expect(state.isLessonCompleted, isFalse);
+      expect(state.latestEvaluation, isNull);
+    });
+
+    test('opens the starter lesson and tracks other course-node previews', () {
+      notifier.openLessonFromCourseNode('a1_w1_d3');
+      expect(state.lessonId, kStarterLessonId);
+      expect(state.requestedPreviewNodeId, 'a1_w1_d3');
+
+      notifier.dismissPreviewNotice();
+      expect(state.requestedPreviewNodeId, isNull);
+
+      notifier.openLessonFromCourseNode('a1_w1_d1');
+      expect(state.requestedPreviewNodeId, isNull);
+    });
+
+    test('records a first-try success and resets input on advance', () {
+      final warmUp = stepOf(LessonStepType.quickRevision);
+      notifier.selectOption(0);
+      notifier.checkCurrentStep(warmUp, preferences: preferences);
+
+      expect(state.latestEvaluation?.isCorrect, isTrue);
+      expect(state.transcriptRevealed, isTrue);
+      final record = state.stepRecords[warmUp.id];
+      expect(record, isNotNull);
+      expect(record!.correctOnFirstAttempt, isTrue);
+      expect(record.attemptsCount, 1);
+
+      notifier.advanceToNextStep(pack);
+      expect(state.currentStepIndex, 1);
+      expect(state.selectedOptionIndex, isNull);
+      expect(state.latestEvaluation, isNull);
+      expect(state.transcriptRevealed, isFalse);
+    });
+
+    test('keeps first-try failure when a retry succeeds', () {
+      final warmUp = stepOf(LessonStepType.quickRevision);
+      notifier.selectOption(1);
+      notifier.checkCurrentStep(warmUp, preferences: preferences);
+      expect(state.latestEvaluation?.isCorrect, isFalse);
+      expect(state.stepRecords[warmUp.id]!.correctOnFirstAttempt, isFalse);
+
+      notifier.retryCurrentStep();
+      expect(state.latestEvaluation, isNull);
+      // The previous selection stays selected so the learner can adjust it.
+      expect(state.selectedOptionIndex, 1);
+
+      notifier.selectOption(0);
+      notifier.checkCurrentStep(warmUp, preferences: preferences);
+      expect(state.latestEvaluation?.isCorrect, isTrue);
+      expect(state.stepRecords[warmUp.id]!.attemptsCount, 2);
+      expect(state.stepRecords[warmUp.id]!.correctOnFirstAttempt, isFalse);
+      expect(state.reviewRecommendedRecords.single.stepId, warmUp.id);
+    });
+
+    test('non-recording fallback is used and the override resets per step', () {
+      for (var i = 0; i < 5; i++) {
+        notifier.advanceToNextStep(pack);
+      }
+      final twister = stepOf(LessonStepType.tongueTwister);
+      expect(pack.steps[state.currentStepIndex].id, twister.id);
+
+      notifier.setNonRecordingMode(true);
+      expect(state.nonRecordingOverride, isTrue);
+      expect(state.effectiveNonRecordingMode(preferences), isTrue);
+
+      notifier.selectOption(1);
+      notifier.checkCurrentStep(twister, preferences: preferences);
+      expect(state.latestEvaluation?.isCorrect, isTrue);
+      expect(state.stepRecords[twister.id]!.completedViaNonRecording, isTrue);
+
+      notifier.advanceToNextStep(pack);
+      expect(state.nonRecordingOverride, isNull);
+      expect(state.effectiveNonRecordingMode(preferences), isFalse);
+    });
+
+    test('goToPreviousStep rewinds input but preserves attempt records', () {
+      final warmUp = stepOf(LessonStepType.quickRevision);
+      notifier.selectOption(0);
+      notifier.checkCurrentStep(warmUp, preferences: preferences);
+      notifier.advanceToNextStep(pack);
+      expect(state.currentStepIndex, 1);
+
+      notifier.goToPreviousStep();
+      expect(state.currentStepIndex, 0);
+      expect(state.latestEvaluation, isNull);
+      expect(state.selectedOptionIndex, isNull);
+      expect(state.stepRecords[warmUp.id]!.attemptsCount, 1);
+    });
+
+    test('completes all 11 activities and reports a review-free summary', () {
+      for (final step in pack.steps) {
+        if (step.interactionType != ExerciseInteractionType.summaryReview) {
+          _submitCorrectAnswer(notifier, step);
+          expect(
+            state.latestEvaluation?.isCorrect,
+            isTrue,
+            reason: 'Expected ${step.id} to accept the correct answer.',
+          );
+        }
+        notifier.advanceToNextStep(pack);
+      }
+
+      expect(state.isLessonCompleted, isTrue);
+      expect(state.stepRecords.length, pack.steps.length);
+      expect(state.firstTryCorrectCount, pack.steps.length);
+      expect(state.reviewRecommendedRecords, isEmpty);
+      expect(
+        state
+            .stepRecords[stepOf(LessonStepType.aiRoleplay).id]!
+            .completedViaNonRecording,
+        isTrue,
+      );
+      expect(
+        state
+            .stepRecords[stepOf(LessonStepType.feedbackAndReview).id]!
+            .correctOnFirstAttempt,
+        isTrue,
+      );
+    });
+
+    test('restartLesson clears progress but keeps the course preview note', () {
+      notifier.openLessonFromCourseNode('a1_w1_d3');
+      notifier.selectOption(0);
+      notifier.advanceToNextStep(pack);
+
+      notifier.restartLesson();
+      expect(state.currentStepIndex, 0);
+      expect(state.stepRecords, isEmpty);
+      expect(state.isLessonCompleted, isFalse);
+      expect(state.requestedPreviewNodeId, 'a1_w1_d3');
+    });
+  });
+}
+
+void _submitCorrectAnswer(LessonSessionNotifier notifier, LessonStep step) {
+  switch (step.interactionType) {
+    case ExerciseInteractionType.singleChoice:
+      notifier.selectOption(step.correctOptionIndex!);
+    case ExerciseInteractionType.textInput:
+      notifier.updateTextInput(step.canonicalAnswer!);
+    case ExerciseInteractionType.wordOrder:
+      final remaining = <int>[for (var i = 0; i < step.wordBank.length; i++) i];
+      for (final word in step.canonicalAnswer!.split(' ')) {
+        final index = remaining.firstWhere(
+          (candidate) => step.wordBank[candidate] == word,
+          orElse: () => throw StateError(
+            'Word "$word" is missing from word bank for ${step.id}.',
+          ),
+        );
+        remaining.remove(index);
+        notifier.toggleWordBankToken(index);
+      }
+    case ExerciseInteractionType.speakingPrompt:
+      notifier.setNonRecordingMode(true);
+      notifier.selectOption(step.nonRecordingFallback!.correctOptionIndex);
+    case ExerciseInteractionType.summaryReview:
+      return;
+  }
+  notifier.checkCurrentStep(
+    step,
+    preferences: const LearnerPreferences(onboardingCompleted: true),
+  );
+}

@@ -136,9 +136,9 @@
       "transcriptEn": "Good morning.",
       "translationBn": "শুভ সকাল।",
       "scriptVersion": 1,
-      "durationMs": 1400,
+      "durationMs": 828,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     },
     {
@@ -149,9 +149,9 @@
       "transcriptEn": "Good afternoon.",
       "translationBn": "শুভ অপরাহ্ণ।",
       "scriptVersion": 1,
-      "durationMs": 1600,
+      "durationMs": 1014,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     },
     {
@@ -162,9 +162,9 @@
       "transcriptEn": "Good evening.",
       "translationBn": "শুভ সন্ধ্যা।",
       "scriptVersion": 1,
-      "durationMs": 1500,
+      "durationMs": 805,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     },
     {
@@ -175,9 +175,9 @@
       "transcriptEn": "Hello! I'm Rafi.",
       "translationBn": "হ্যালো! আমি রাফি।",
       "scriptVersion": 1,
-      "durationMs": 1800,
+      "durationMs": 1634,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     },
     {
@@ -188,9 +188,9 @@
       "transcriptEn": "How are you?",
       "translationBn": "আপনি কেমন আছেন?",
       "scriptVersion": 1,
-      "durationMs": 1400,
+      "durationMs": 763,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     },
     {
@@ -201,9 +201,9 @@
       "transcriptEn": "I'm fine, thank you.",
       "translationBn": "আমি ভালো আছি, ধন্যবাদ।",
       "scriptVersion": 1,
-      "durationMs": 1900,
+      "durationMs": 1714,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     },
     {
@@ -214,9 +214,9 @@
       "transcriptEn": "Nice to meet you.",
       "translationBn": "আপনার সাথে পরিচিত হয়ে ভালো লাগল।",
       "scriptVersion": 1,
-      "durationMs": 1700,
+      "durationMs": 1212,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     },
     {
@@ -227,9 +227,9 @@
       "transcriptEn": "See you tomorrow.",
       "translationBn": "আগামীকাল দেখা হবে।",
       "scriptVersion": 1,
-      "durationMs": 1600,
+      "durationMs": 1175,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     },
     {
@@ -240,9 +240,9 @@
       "transcriptEn": "Rafi: Good morning! I'm Rafi. Nadia: Good morning, Rafi! I'm Nadia. How are you? Rafi: I'm fine, thank you. Nice to meet you. Nadia: Nice to meet you too. See you in the workshop!",
       "translationBn": "রাফি: শুভ সকাল! আমি রাফি। নাদিয়া: শুভ সকাল, রাফি! আমি নাদিয়া। কেমন আছেন? রাফি: আমি ভালো আছি, ধন্যবাদ। আপনার সাথে পরিচিত হয়ে ভালো লাগল। নাদিয়া: আপনার সাথেও পরিচিত হয়ে ভালো লাগল। ওয়ার্কশপে দেখা হবে!",
       "scriptVersion": 1,
-      "durationMs": 14500,
+      "durationMs": 12954,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     },
     {
@@ -253,9 +253,9 @@
       "transcriptEn": "I'm fine, thank you. Nice to meet you.",
       "translationBn": "আমি ভালো আছি, ধন্যবাদ। আপনার সাথে পরিচিত হয়ে ভালো লাগল।",
       "scriptVersion": 1,
-      "durationMs": 3200,
+      "durationMs": 2945,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     },
     {
@@ -266,9 +266,9 @@
       "transcriptEn": "I'm fine, thank you. And you?",
       "translationBn": "আমি ভালো আছি, ধন্যবাদ। আর আপনি?",
       "scriptVersion": 1,
-      "durationMs": 2600,
+      "durationMs": 2376,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     },
     {
@@ -279,9 +279,9 @@
       "transcriptEn": "Five friendly friends feel fine on Friday.",
       "translationBn": "পাঁচজন বন্ধুত্বপূর্ণ বন্ধু শুক্রবারে ভালো অনুভব করছে।",
       "scriptVersion": 1,
-      "durationMs": 3800,
+      "durationMs": 2925,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     },
     {
@@ -292,9 +292,9 @@
       "transcriptEn": "Good morning! How are you today? I'm doing well, thank you.",
       "translationBn": "শুভ সকাল! আজ কেমন আছেন? আমি ভালো আছি, ধন্যবাদ।",
       "scriptVersion": 1,
-      "durationMs": 4800,
+      "durationMs": 3916,
       "supportsSlowPlayback": true,
-      "license": "SpeakMate Original Starter Pack — Internal Review Sample",
+      "license": "Internal macOS TTS sample — draft for controls verification, replace before release",
       "reviewStatus": "approved"
     }
   ],

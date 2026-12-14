@@ -1,0 +1,402 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:speakmate_ai/app/theme/app_theme.dart';
+import 'package:speakmate_ai/features/lessons/application/lesson_audio_providers.dart';
+import 'package:speakmate_ai/features/lessons/application/lesson_providers.dart';
+import 'package:speakmate_ai/features/lessons/application/lesson_session_notifier.dart';
+import 'package:speakmate_ai/features/lessons/data/local_asset_lesson_repository.dart';
+import 'package:speakmate_ai/features/lessons/domain/lesson_audio_service.dart';
+import 'package:speakmate_ai/features/lessons/domain/lesson_models.dart';
+import 'package:speakmate_ai/features/lessons/presentation/lesson_player_screen.dart';
+import 'package:speakmate_ai/features/onboarding/application/onboarding_providers.dart';
+import 'package:speakmate_ai/features/onboarding/data/local_learner_preferences_repository.dart';
+import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
+
+import '../../support/fake_lesson_audio_service.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late LessonPack pack;
+
+  setUpAll(() async {
+    pack = await LocalAssetLessonRepository().loadPublishedLesson(
+      kStarterLessonId,
+    );
+  });
+
+  Future<ProviderContainer> pumpPlayer(
+    WidgetTester tester, {
+    LearnerPreferences preferences = const LearnerPreferences(
+      onboardingCompleted: true,
+    ),
+    ThemeData? theme,
+    FakeLessonAudioServiceFactory? audioFactory,
+  }) async {
+    final factory = audioFactory ?? FakeLessonAudioServiceFactory();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          learnerPreferencesRepositoryProvider.overrideWithValue(
+            InMemoryLearnerPreferencesRepository(initial: preferences),
+          ),
+          lessonRepositoryProvider.overrideWithValue(
+            InMemoryLessonRepository(<String, LessonPack>{
+              kStarterLessonId: pack,
+            }),
+          ),
+          lessonAudioServiceFactoryProvider.overrideWithValue(factory.call),
+        ],
+        child: MaterialApp(
+          theme: theme ?? AppTheme.light(),
+          home: const Scaffold(body: LessonPlayerScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return ProviderScope.containerOf(
+      tester.element(find.byType(LessonPlayerScreen)),
+    );
+  }
+
+  void useTallViewport(WidgetTester tester) {
+    tester.view.physicalSize = const Size(420, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
+  Future<void> tapFinder(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) =>
+      tapFinder(tester, find.text(text));
+
+  testWidgets('shows the Day 1 lesson start and both reference sheets', (
+    tester,
+  ) async {
+    useTallViewport(tester);
+    await pumpPlayer(tester);
+
+    expect(find.text('Daily Lesson Player'), findsOneWidget);
+    expect(find.text('Hello and Goodbye'), findsOneWidget);
+    expect(find.text('Step 1 of 11'), findsOneWidget);
+    expect(find.text('Quick Warm-Up'), findsOneWidget);
+    expect(find.text("Today's goal"), findsOneWidget);
+
+    await tapFinder(tester, find.widgetWithText(OutlinedButton, 'Vocabulary'));
+    expect(find.text('8 terms from Hello and Goodbye'), findsOneWidget);
+    expect(find.text('Good morning'), findsWidgets);
+    await tester.tap(find.byTooltip('Close Vocabulary'));
+    await tester.pumpAndSettle();
+
+    await tapFinder(tester, find.widgetWithText(OutlinedButton, 'Grammar'));
+    expect(find.text('Grammar Focus'), findsOneWidget);
+    expect(find.text('Worked Examples'), findsOneWidget);
+  });
+
+  testWidgets('gives feedback, allows a retry, and advances to step 2', (
+    tester,
+  ) async {
+    useTallViewport(tester);
+    await pumpPlayer(tester);
+
+    expect(find.text('Step 1 of 11'), findsOneWidget);
+
+    await tapText(tester, 'Good night!');
+    await tapText(tester, 'Check Answer');
+    expect(find.text('Not quite — review the clue'), findsOneWidget);
+    expect(find.text('Expected answer: Good morning!'), findsOneWidget);
+
+    await tapText(tester, 'Try Again');
+    expect(find.text('Not quite — review the clue'), findsNothing);
+
+    await tapText(tester, 'Good morning!');
+    await tapText(tester, 'Check Answer');
+    expect(find.text('Nicely done!'), findsOneWidget);
+
+    await tapText(tester, 'Next Step');
+    expect(find.text('Step 2 of 11'), findsOneWidget);
+    expect(find.text('Listen for Meaning'), findsOneWidget);
+    expect(
+      find.textContaining('Transcript hidden until you answer'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('plays, pauses, replays, seeks, and changes audio speed', (
+    tester,
+  ) async {
+    useTallViewport(tester);
+    final audioFactory = FakeLessonAudioServiceFactory();
+    final container = await pumpPlayer(tester, audioFactory: audioFactory);
+    final notifier = container.read(lessonSessionProvider.notifier);
+
+    notifier.advanceToNextStep(pack);
+    await tester.pumpAndSettle();
+
+    final service = audioFactory.latest;
+    expect(service.lastAssetKey, 'audio/en/a1/w1_d1/dialogue_main.mp3');
+    expect(find.text('Listening clip'), findsOneWidget);
+    expect(find.text('0:12'), findsOneWidget);
+
+    await tapText(tester, 'Play');
+    expect(service.playCount, 1);
+    expect(find.text('Pause'), findsOneWidget);
+
+    await tapText(tester, 'Pause');
+    expect(service.pauseCount, 1);
+    expect(find.text('Play'), findsOneWidget);
+
+    await tapText(tester, 'Replay');
+    expect(service.replayCount, 1);
+
+    await tapText(tester, 'Slow 0.75×');
+    expect(service.speeds, contains(0.75));
+
+    final sliderRect = tester.getRect(find.byType(Slider));
+    await tester.tapAt(
+      Offset(sliderRect.left + sliderRect.width * 0.75, sliderRect.center.dy),
+    );
+    await tester.pumpAndSettle();
+    expect(service.seeks, isNotEmpty);
+    expect(service.seeks.last.inMilliseconds, greaterThan(5000));
+  });
+
+  testWidgets('shows the loading state until the clip is ready', (
+    tester,
+  ) async {
+    useTallViewport(tester);
+    final audioFactory = FakeLessonAudioServiceFactory(
+      create: () => FakeLessonAudioService(autoReadyOnLoad: false),
+    );
+    final container = await pumpPlayer(tester, audioFactory: audioFactory);
+    final notifier = container.read(lessonSessionProvider.notifier);
+
+    notifier.advanceToNextStep(pack);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Loading audio…'), findsOneWidget);
+
+    audioFactory.latest.emit(
+      const LessonAudioState(
+        status: LessonAudioPlaybackStatus.paused,
+        duration: Duration(seconds: 7),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Loading audio…'), findsNothing);
+    expect(find.text('Play'), findsOneWidget);
+  });
+
+  testWidgets('shows an audio error and retries the load', (tester) async {
+    useTallViewport(tester);
+    final audioFactory = FakeLessonAudioServiceFactory(
+      create: () => FakeLessonAudioService()..failLoad = true,
+    );
+    final container = await pumpPlayer(tester, audioFactory: audioFactory);
+    final notifier = container.read(lessonSessionProvider.notifier);
+
+    notifier.advanceToNextStep(pack);
+    await tester.pumpAndSettle();
+
+    final service = audioFactory.latest;
+    expect(
+      find.text('Audio could not be loaded. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Retry'), findsOneWidget);
+
+    service.failLoad = false;
+    await tapText(tester, 'Retry');
+
+    expect(service.loadCount, 2);
+    expect(
+      find.text('Audio could not be loaded. Please try again.'),
+      findsNothing,
+    );
+    expect(find.text('Play'), findsOneWidget);
+  });
+
+  testWidgets('supports the non-recording speaking alternative', (
+    tester,
+  ) async {
+    useTallViewport(tester);
+    final container = await pumpPlayer(tester);
+    final notifier = container.read(lessonSessionProvider.notifier);
+
+    for (var i = 0; i < 5; i++) {
+      notifier.advanceToNextStep(pack);
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('Step 6 of 11'), findsOneWidget);
+    expect(find.text('Use the non-recording alternative'), findsOneWidget);
+
+    await tapText(tester, 'Use the non-recording alternative');
+    await tapFinder(
+      tester,
+      find.byKey(const ValueKey<String>('fallback_option_a1_w1_d1_s06_1')),
+    );
+    await tapText(tester, 'Check Answer');
+
+    expect(find.text('Nicely done!'), findsOneWidget);
+  });
+
+  testWidgets('builds a sentence from the word bank in the chosen order', (
+    tester,
+  ) async {
+    useTallViewport(tester);
+    final container = await pumpPlayer(tester);
+    final notifier = container.read(lessonSessionProvider.notifier);
+
+    for (var i = 0; i < 7; i++) {
+      notifier.advanceToNextStep(pack);
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('Step 8 of 11'), findsOneWidget);
+    expect(find.text('Sentence Building'), findsOneWidget);
+
+    for (final index in const <int>[1, 3, 4, 0, 2]) {
+      await tapFinder(
+        tester,
+        find.byKey(ValueKey<String>('word_bank_a1_w1_d1_s08_$index')),
+      );
+    }
+    await tapText(tester, 'Check Answer');
+
+    expect(find.text('Nicely done!'), findsOneWidget);
+  });
+
+  testWidgets('shows and dismisses the course preview notice', (tester) async {
+    useTallViewport(tester);
+    final container = await pumpPlayer(tester);
+    final notifier = container.read(lessonSessionProvider.notifier);
+
+    notifier.openLessonFromCourseNode('a1_w1_d3');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Course preview note'), findsOneWidget);
+    expect(find.textContaining('You opened Week 1, Day 3'), findsOneWidget);
+
+    await tapText(tester, 'Got it');
+    expect(find.text('Course preview note'), findsNothing);
+  });
+
+  testWidgets('completes all activities and restarts from the summary', (
+    tester,
+  ) async {
+    useTallViewport(tester);
+    final container = await pumpPlayer(tester);
+    final notifier = container.read(lessonSessionProvider.notifier);
+
+    for (final step in pack.steps) {
+      if (step.interactionType != ExerciseInteractionType.summaryReview) {
+        submitCorrectAnswer(notifier, step);
+      }
+      notifier.advanceToNextStep(pack);
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lesson complete!'), findsOneWidget);
+    expect(find.text('10 / 10 activities'), findsOneWidget);
+    expect(find.text('11 steps'), findsOneWidget);
+    expect(find.text('Nothing flagged'), findsOneWidget);
+    expect(find.text('Key takeaways'), findsOneWidget);
+
+    notifier.openLessonFromCourseNode('a1_w1_d3');
+    await tester.pumpAndSettle();
+    expect(find.text('Lesson complete!'), findsOneWidget);
+    expect(find.text('Course preview note'), findsOneWidget);
+    await tapText(tester, 'Got it');
+    expect(find.text('Course preview note'), findsNothing);
+
+    await tapText(tester, 'Practice Again');
+    expect(find.text('Step 1 of 11'), findsOneWidget);
+    expect(find.text('Lesson complete!'), findsNothing);
+  });
+
+  testWidgets('renders and answers at 320x568 with 1.8x text in dark mode', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await pumpPlayer(tester, theme: AppTheme.dark());
+
+    expect(find.text('Daily Lesson Player'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(LessonPlayerScreen)),
+    );
+    final notifier = container.read(lessonSessionProvider.notifier);
+
+    for (var index = 0; index < pack.steps.length; index++) {
+      final step = pack.steps[index];
+      expect(find.text('Step ${index + 1} of 11'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      if (step.interactionType != ExerciseInteractionType.summaryReview) {
+        submitCorrectAnswer(notifier, step);
+      }
+      notifier.advanceToNextStep(pack);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Lesson complete!'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tapText(tester, 'Practice Again');
+    await tester.pumpAndSettle();
+    expect(find.text('Step 1 of 11'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tapText(tester, 'Good morning!');
+    await tapText(tester, 'Check Answer');
+
+    expect(find.text('Nicely done!'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+void submitCorrectAnswer(LessonSessionNotifier notifier, LessonStep step) {
+  switch (step.interactionType) {
+    case ExerciseInteractionType.singleChoice:
+      notifier.selectOption(step.correctOptionIndex!);
+    case ExerciseInteractionType.textInput:
+      notifier.updateTextInput(step.canonicalAnswer!);
+    case ExerciseInteractionType.wordOrder:
+      final remaining = <int>[for (var i = 0; i < step.wordBank.length; i++) i];
+      for (final word in step.canonicalAnswer!.split(' ')) {
+        final index = remaining.firstWhere(
+          (candidate) => step.wordBank[candidate] == word,
+          orElse: () => throw StateError(
+            'Word "$word" is missing from the word bank for ${step.id}.',
+          ),
+        );
+        remaining.remove(index);
+        notifier.toggleWordBankToken(index);
+      }
+    case ExerciseInteractionType.speakingPrompt:
+      notifier.setNonRecordingMode(true);
+      notifier.selectOption(step.nonRecordingFallback!.correctOptionIndex);
+    case ExerciseInteractionType.summaryReview:
+      return;
+  }
+  notifier.checkCurrentStep(
+    step,
+    preferences: const LearnerPreferences(onboardingCompleted: true),
+  );
+}

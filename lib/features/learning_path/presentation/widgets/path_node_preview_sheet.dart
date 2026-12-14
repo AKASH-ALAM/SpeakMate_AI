@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:speakmate_ai/app/router/app_router.dart';
 import 'package:speakmate_ai/app/theme/app_spacing.dart';
 import 'package:speakmate_ai/core/widgets/sm_button.dart';
 import 'package:speakmate_ai/core/widgets/sm_status_chip.dart';
 import 'package:speakmate_ai/features/learning_path/domain/course_path_models.dart';
+import 'package:speakmate_ai/features/lessons/application/lesson_session_notifier.dart';
 import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
 
 Future<void> showPathNodePreviewSheet(
@@ -21,7 +23,7 @@ Future<void> showPathNodePreviewSheet(
   );
 }
 
-class PathNodePreviewSheet extends StatelessWidget {
+class PathNodePreviewSheet extends ConsumerWidget {
   const PathNodePreviewSheet({
     super.key,
     required this.node,
@@ -32,7 +34,7 @@ class PathNodePreviewSheet extends StatelessWidget {
   final LearnerPreferences preferences;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final showBangla = preferences.banglaExplanationsEnabled;
@@ -285,7 +287,7 @@ class PathNodePreviewSheet extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: AppSpacing.lg),
-                    _buildActionBar(context),
+                    _buildActionBar(context, ref),
                   ],
                 ),
               ),
@@ -296,7 +298,7 @@ class PathNodePreviewSheet extends StatelessWidget {
     );
   }
 
-  Widget _buildActionBar(BuildContext context) {
+  Widget _buildActionBar(BuildContext context, WidgetRef ref) {
     if (!node.isUnlocked) {
       return SmSecondaryButton(
         label: 'Close',
@@ -316,6 +318,11 @@ class PathNodePreviewSheet extends StatelessWidget {
 
     void onPrimaryPressed() {
       Navigator.of(context).pop();
+      if (!node.isExam) {
+        ref
+            .read(lessonSessionProvider.notifier)
+            .openLessonFromCourseNode(node.id);
+      }
       context.go(targetRoute);
     }
 

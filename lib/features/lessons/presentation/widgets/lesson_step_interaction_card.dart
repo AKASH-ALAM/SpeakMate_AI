@@ -1,0 +1,533 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speakmate_ai/app/theme/app_spacing.dart';
+import 'package:speakmate_ai/core/widgets/sm_selection_card.dart';
+import 'package:speakmate_ai/features/lessons/application/lesson_session_notifier.dart';
+import 'package:speakmate_ai/features/lessons/domain/lesson_models.dart';
+import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
+
+class LessonStepInteractionCard extends ConsumerWidget {
+  const LessonStepInteractionCard({
+    super.key,
+    required this.step,
+    required this.session,
+    required this.preferences,
+    required this.showBangla,
+  });
+
+  final LessonStep step;
+  final LessonSessionState session;
+  final LearnerPreferences preferences;
+  final bool showBangla;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isLocked = session.latestEvaluation?.isCorrect ?? false;
+    final notifier = ref.read(lessonSessionProvider.notifier);
+
+    return switch (step.interactionType) {
+      ExerciseInteractionType.singleChoice => _buildSingleChoice(
+        context,
+        isLocked: isLocked,
+        notifier: notifier,
+      ),
+      ExerciseInteractionType.textInput => _buildTextInput(
+        context,
+        isLocked: isLocked,
+        notifier: notifier,
+      ),
+      ExerciseInteractionType.wordOrder => _buildWordOrder(
+        context,
+        isLocked: isLocked,
+        notifier: notifier,
+      ),
+      ExerciseInteractionType.speakingPrompt => _buildSpeakingPrompt(
+        context,
+        ref,
+        isLocked: isLocked,
+        notifier: notifier,
+      ),
+      ExerciseInteractionType.summaryReview => _buildSummaryPlaceholder(
+        context,
+      ),
+    };
+  }
+
+  Widget _buildSingleChoice(
+    BuildContext context, {
+    required bool isLocked,
+    required LessonSessionNotifier notifier,
+  }) {
+    if (step.options.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < step.options.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
+          SmSelectionCard(
+            key: ValueKey<String>('option_${step.id}_$i'),
+            title: step.options[i],
+            isSelected: session.selectedOptionIndex == i,
+            onTap: isLocked ? null : () => notifier.selectOption(i),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildTextInput(
+    BuildContext context, {
+    required bool isLocked,
+    required LessonSessionNotifier notifier,
+  }) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextFormField(
+          key: ValueKey<String>('text_input_${step.id}'),
+          initialValue: session.textInput,
+          enabled: !isLocked,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.done,
+          onChanged: notifier.updateTextInput,
+          minLines: 1,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            labelText: 'Type the missing English phrase',
+            hintText: 'e.g. Nice to meet you.',
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Punctuation, capital letters, and straight or curly apostrophes are '
+          'accepted as long as the words are correct.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWordOrder(
+    BuildContext context, {
+    required bool isLocked,
+    required LessonSessionNotifier notifier,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final selectedIndices = session.selectedWordBankIndices;
+    final selectedWords = <String>[
+      for (final index in selectedIndices)
+        if (index >= 0 && index < step.wordBank.length) step.wordBank[index],
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Your sentence',
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            border: Border.all(color: colorScheme.outlineVariant),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: selectedWords.isEmpty
+                ? Text(
+                    'Tap the words below in the order you want to build the reply.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                : Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      for (final index in selectedIndices)
+                        if (index >= 0 && index < step.wordBank.length)
+                          InputChip(
+                            key: ValueKey<String>(
+                              'assembled_${step.id}_$index',
+                            ),
+                            label: Text(step.wordBank[index]),
+                            onDeleted: isLocked
+                                ? null
+                                : () => notifier.toggleWordBankToken(index),
+                            deleteButtonTooltipMessage:
+                                'Remove ${step.wordBank[index]}',
+                          ),
+                    ],
+                  ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Word bank',
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          children: [
+            for (var i = 0; i < step.wordBank.length; i++)
+              FilterChip(
+                key: ValueKey<String>('word_bank_${step.id}_$i'),
+                label: Text(step.wordBank[i]),
+                selected: selectedIndices.contains(i),
+                onSelected: isLocked
+                    ? null
+                    : (_) => notifier.toggleWordBankToken(i),
+              ),
+          ],
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: isLocked || selectedIndices.isEmpty
+                ? null
+                : notifier.clearAssembledWords,
+            icon: const Icon(Icons.restart_alt, size: 18),
+            label: const Text('Clear words'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSpeakingPrompt(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool isLocked,
+    required LessonSessionNotifier notifier,
+  }) {
+    final fallback = step.nonRecordingFallback;
+    final nonRecordingMode = session.effectiveNonRecordingMode(preferences);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (fallback != null) ...[
+          Card(
+            child: SwitchListTile.adaptive(
+              value: nonRecordingMode,
+              onChanged: isLocked
+                  ? null
+                  : (value) => notifier.setNonRecordingMode(value),
+              title: const Text('Use the non-recording alternative'),
+              subtitle: const Text(
+                'Switch to a tap-based check if you cannot speak aloud right now. '
+                'No microphone permission is needed.',
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        if (nonRecordingMode && fallback != null)
+          _NonRecordingPractice(
+            stepId: step.id,
+            fallback: fallback,
+            selectedOptionIndex: session.selectedOptionIndex,
+            isLocked: isLocked,
+            showBangla: showBangla,
+            onSelected: notifier.selectOption,
+          )
+        else
+          _SpeakingPractice(
+            step: step,
+            isLocked: isLocked,
+            completedSpeakingAloud: session.completedSpeakingAloud,
+            showBangla: showBangla,
+            onSpokeAloudChanged: notifier.markSpokeAloud,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSummaryPlaceholder(BuildContext context) {
+    final takeawayCount = step.keyTakeaways.length;
+    return Text(
+      takeawayCount == 0
+          ? 'Review the lesson notes, then finish the lesson when you are ready.'
+          : '$takeawayCount key takeaways are ready for your review.',
+    );
+  }
+}
+
+class _NonRecordingPractice extends StatelessWidget {
+  const _NonRecordingPractice({
+    required this.stepId,
+    required this.fallback,
+    required this.selectedOptionIndex,
+    required this.isLocked,
+    required this.showBangla,
+    required this.onSelected,
+  });
+
+  final String stepId;
+  final NonRecordingFallback fallback;
+  final int? selectedOptionIndex;
+  final bool isLocked;
+  final bool showBangla;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(fallback.promptEn, style: theme.textTheme.bodyLarge),
+        if (showBangla) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            fallback.promptBn,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.md),
+        for (var i = 0; i < fallback.options.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
+          SmSelectionCard(
+            key: ValueKey<String>('fallback_option_${stepId}_$i'),
+            title: fallback.options[i],
+            isSelected: selectedOptionIndex == i,
+            onTap: isLocked ? null : () => onSelected(i),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SpeakingPractice extends StatelessWidget {
+  const _SpeakingPractice({
+    required this.step,
+    required this.isLocked,
+    required this.completedSpeakingAloud,
+    required this.showBangla,
+    required this.onSpokeAloudChanged,
+  });
+
+  final LessonStep step;
+  final bool isLocked;
+  final bool completedSpeakingAloud;
+  final bool showBangla;
+  final ValueChanged<bool> onSpokeAloudChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final roleplay = step.roleplayScenario;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (step.targetPhraseEn != null) ...[
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: colorScheme.primaryContainer.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              border: Border.all(color: colorScheme.outlineVariant),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Target phrase',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    step.targetPhraseEn!,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        if (step.practiceChunks.isNotEmpty) ...[
+          Text(
+            'Chunk-by-chunk practice',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final chunk in step.practiceChunks)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs + 2,
+                    ),
+                    child: Text(chunk, style: theme.textTheme.bodyMedium),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        if (roleplay != null) ...[
+          _RoleplayBrief(roleplay: roleplay, showBangla: showBangla),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        Card(
+          child: CheckboxListTile.adaptive(
+            value: completedSpeakingAloud,
+            onChanged: isLocked
+                ? null
+                : (value) => onSpokeAloudChanged(value ?? false),
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('I said this aloud'),
+            subtitle: const Text(
+              'Self-check only. This build does not record or upload your voice.',
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RoleplayBrief extends StatelessWidget {
+  const _RoleplayBrief({required this.roleplay, required this.showBangla});
+
+  final RoleplayScenario roleplay;
+  final bool showBangla;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.group_outlined,
+                    size: 20,
+                    color: colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Roleplay brief',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(roleplay.settingEn, style: theme.textTheme.bodyMedium),
+            if (showBangla) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                roleplay.settingBn,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.primary,
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Tutor role: ${roleplay.tutorRole}',
+              style: theme.textTheme.labelMedium,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(roleplay.learnerGoalEn, style: theme.textTheme.bodyMedium),
+            if (showBangla) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                roleplay.learnerGoalBn,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.primary,
+                ),
+              ),
+            ],
+            if (roleplay.sampleTurns.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'Sample turns',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              for (final turn in roleplay.sampleTurns) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        turn.speaker,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colorScheme.primary,
+                        ),
+                      ),
+                      Text(
+                        '"${turn.english}"',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      if (showBangla)
+                        Text(
+                          turn.banglaHint,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.primary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

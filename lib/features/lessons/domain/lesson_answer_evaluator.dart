@@ -43,10 +43,7 @@ abstract final class LessonAnswerEvaluator {
         .replaceAll('\u201C', '"')
         .replaceAll('\u201D', '"');
     final collapsed = normalizedQuotes.trim().replaceAll(RegExp(r'\s+'), ' ');
-    final stripped = collapsed.replaceAll(
-      RegExp(r'^[.,!?;:]+|[.,!?;:]+$'),
-      '',
-    );
+    final stripped = collapsed.replaceAll(RegExp(r'^[.,!?;:]+|[.,!?;:]+$'), '');
     return stripped.trim().toLowerCase();
   }
 

@@ -19,7 +19,10 @@ class LocalAssetLessonRepository implements LessonRepository {
     final assetPath = '$assetDirectory/$lessonId.json';
     final String rawJson;
     try {
-      rawJson = await _bundle.loadString(assetPath);
+      // Read fresh from the bundle instead of the global string cache so a
+      // reload picks up corrected lesson content and widget tests do not reuse
+      // a cache entry created in a previous test's async zone.
+      rawJson = await _bundle.loadString(assetPath, cache: false);
     } catch (_) {
       throw LessonLoadException(
         lessonId: lessonId,

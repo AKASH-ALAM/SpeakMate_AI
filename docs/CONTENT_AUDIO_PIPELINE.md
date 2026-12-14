@@ -66,6 +66,10 @@ Approved script → TTS/human recording → quality review → normalized audio 
 
 The player should support play/pause, replay, phrase looping, and learner-friendly slower playback. Keep audio formats, sample rates, and loudness consistent. Store metadata such as language, locale, voice/provider, script version, duration, license, and review status.
 
+### 7.1 Current development samples
+
+The Day 1 listening clips in `assets/audio/en/a1/w1_d1/` are **internal macOS `say` TTS drafts** (Samantha and Reed, en-US) generated from the reviewed scripts on 2026-12-14. They exist only to verify playback controls and layout. Their `license` field in `assets/lessons/a1_w1_d1.json` is marked as a replace-before-release draft sample. Before any public release, replace each clip with a reviewed, properly licensed recording, update `durationMs` and `scriptVersion`, re-run the audio asset test, and have the owner sign off on the English accent and pacing.
+
 ## 8. Cost and caching controls
 
 - Generate static lesson audio in batches, not on every learner request.

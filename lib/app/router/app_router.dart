@@ -6,7 +6,7 @@ import 'package:speakmate_ai/app/theme/app_spacing.dart';
 import 'package:speakmate_ai/core/widgets/sm_button.dart';
 import 'package:speakmate_ai/features/ai_tutor/presentation/ai_tutor_placeholder_screen.dart';
 import 'package:speakmate_ai/features/learning_path/presentation/course_path_screen.dart';
-import 'package:speakmate_ai/features/lessons/presentation/daily_lesson_placeholder_screen.dart';
+import 'package:speakmate_ai/features/lessons/presentation/lesson_player_screen.dart';
 import 'package:speakmate_ai/features/onboarding/application/onboarding_providers.dart';
 import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
 import 'package:speakmate_ai/features/onboarding/presentation/onboarding_screen.dart';
@@ -168,8 +168,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: AppRoutes.lesson,
-                builder: (context, state) =>
-                    const DailyLessonPlaceholderScreen(),
+                builder: (context, state) => const LessonPlayerScreen(),
               ),
             ],
           ),
