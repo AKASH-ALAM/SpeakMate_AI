@@ -34,6 +34,8 @@ class LessonSessionState {
     this.listeningQuestionIndex = 0,
     this.dictationItemIndex = 0,
     this.pronunciationItemIndex = 0,
+    this.speakingStageIndex = 0,
+    this.speakingChunkIndex = 0,
     this.selectedOptionIndex,
     this.textInput = '',
     this.selectedWordBankIndices = const <int>[],
@@ -51,6 +53,8 @@ class LessonSessionState {
   final int listeningQuestionIndex;
   final int dictationItemIndex;
   final int pronunciationItemIndex;
+  final int speakingStageIndex;
+  final int speakingChunkIndex;
   final int? selectedOptionIndex;
   final String textInput;
   final List<int> selectedWordBankIndices;
@@ -91,6 +95,32 @@ class LessonSessionState {
       step.hasPronunciationItems &&
       pronunciationItemIndex + 1 < step.pronunciationItems.length;
 
+  /// The guided tongue twister or shadowing stage currently in progress, or
+  /// null for legacy speaking steps without stages.
+  LessonSpeakingStage? currentSpeakingStage(LessonStep step) =>
+      step.speakingStageAt(speakingStageIndex);
+
+  bool hasMoreSpeakingStages(LessonStep step) =>
+      step.hasSpeakingStages &&
+      speakingStageIndex + 1 < step.speakingStages.length;
+
+  bool hasMoreSpeakingChunks(LessonStep step) {
+    final stage = currentSpeakingStage(step);
+    if (stage == null || stage.kind != LessonSpeakingStageKind.chunkPractice) {
+      return false;
+    }
+    return speakingChunkIndex + 1 < step.practiceChunks.length;
+  }
+
+  /// True when there is no guided stage left to practice or confirm, so the
+  /// learner is ready for the final speaking check on this step.
+  bool isAtFinalSpeakingCheck(LessonStep step) {
+    if (currentSpeakingStage(step) == null) {
+      return true;
+    }
+    return !hasMoreSpeakingStages(step) && !hasMoreSpeakingChunks(step);
+  }
+
   StepSubmission buildSubmission(
     LearnerPreferences preferences,
     LessonStep step,
@@ -124,6 +154,8 @@ class LessonSessionState {
     int? listeningQuestionIndex,
     int? dictationItemIndex,
     int? pronunciationItemIndex,
+    int? speakingStageIndex,
+    int? speakingChunkIndex,
     int? selectedOptionIndex,
     bool clearSelectedOptionIndex = false,
     String? textInput,
@@ -148,6 +180,8 @@ class LessonSessionState {
       dictationItemIndex: dictationItemIndex ?? this.dictationItemIndex,
       pronunciationItemIndex:
           pronunciationItemIndex ?? this.pronunciationItemIndex,
+      speakingStageIndex: speakingStageIndex ?? this.speakingStageIndex,
+      speakingChunkIndex: speakingChunkIndex ?? this.speakingChunkIndex,
       selectedOptionIndex: clearSelectedOptionIndex
           ? null
           : (selectedOptionIndex ?? this.selectedOptionIndex),
@@ -244,6 +278,12 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
   }) {
     final submission = state.buildSubmission(preferences, step);
     if (!LessonAnswerEvaluator.canSubmit(step, submission)) {
+      return;
+    }
+    if (step.hasSpeakingStages &&
+        !state.effectiveNonRecordingMode(preferences) &&
+        (state.currentSpeakingStage(step) == null ||
+            !state.isAtFinalSpeakingCheck(step))) {
       return;
     }
 
@@ -364,6 +404,42 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
     );
   }
 
+  /// Moves to the next guided speaking stage after the current stage (or its
+  /// last chunk) has been confirmed.
+  void advanceToNextSpeakingStage(LessonStep step) {
+    final stage = state.currentSpeakingStage(step);
+    if (stage == null ||
+        !state.completedSpeakingAloud ||
+        !state.hasMoreSpeakingStages(step) ||
+        (stage.kind == LessonSpeakingStageKind.chunkPractice &&
+            state.hasMoreSpeakingChunks(step))) {
+      return;
+    }
+    state = state.copyWith(
+      speakingStageIndex: state.speakingStageIndex + 1,
+      speakingChunkIndex: 0,
+      completedSpeakingAloud: false,
+      clearLatestEvaluation: true,
+    );
+  }
+
+  /// Moves to the next shadowing chunk after the current chunk has been
+  /// confirmed.
+  void advanceToNextSpeakingChunk(LessonStep step) {
+    final stage = state.currentSpeakingStage(step);
+    if (stage == null ||
+        stage.kind != LessonSpeakingStageKind.chunkPractice ||
+        !state.completedSpeakingAloud ||
+        !state.hasMoreSpeakingChunks(step)) {
+      return;
+    }
+    state = state.copyWith(
+      speakingChunkIndex: state.speakingChunkIndex + 1,
+      completedSpeakingAloud: false,
+      clearLatestEvaluation: true,
+    );
+  }
+
   void retryCurrentStep() {
     state = state.copyWith(clearLatestEvaluation: true);
   }
@@ -400,6 +476,8 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
         listeningQuestionIndex: 0,
         dictationItemIndex: 0,
         pronunciationItemIndex: 0,
+        speakingStageIndex: 0,
+        speakingChunkIndex: 0,
         clearLatestEvaluation: true,
       );
       return;
@@ -410,6 +488,8 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
       listeningQuestionIndex: 0,
       dictationItemIndex: 0,
       pronunciationItemIndex: 0,
+      speakingStageIndex: 0,
+      speakingChunkIndex: 0,
       stepRecords: Map<String, StepAttemptRecord>.unmodifiable(updatedRecords),
       clearSelectedOptionIndex: true,
       textInput: '',
@@ -430,6 +510,8 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
       listeningQuestionIndex: 0,
       dictationItemIndex: 0,
       pronunciationItemIndex: 0,
+      speakingStageIndex: 0,
+      speakingChunkIndex: 0,
       clearSelectedOptionIndex: true,
       textInput: '',
       selectedWordBankIndices: const <int>[],

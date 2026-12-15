@@ -31,7 +31,7 @@ void main() {
 
         expect(loaded.id, 'a1_w1_d1');
         expect(loaded.level, CefrInspiredLevel.a1);
-        expect(loaded.version, 4);
+        expect(loaded.version, 5);
         expect(loaded.weekNumber, 1);
         expect(loaded.dayNumber, 1);
         expect(loaded.targetVocabulary.length, 8);
@@ -93,6 +93,31 @@ void main() {
         expect(minimalPair.options, hasLength(2));
         expect(minimalPair.meaningDifferenceEn, isNotEmpty);
         expect(minimalPair.meaningDifferenceBn, isNotEmpty);
+
+        final tongueTwisterStep = loaded.steps.firstWhere(
+          (step) => step.stepType == LessonStepType.tongueTwister,
+        );
+        expect(
+          tongueTwisterStep.speakingStages.map((stage) => stage.kind).toList(),
+          <LessonSpeakingStageKind>[
+            LessonSpeakingStageKind.slowAndClear,
+            LessonSpeakingStageKind.naturalSpeed,
+          ],
+        );
+        expect(tongueTwisterStep.speakingStages.first.focusEn, isNotEmpty);
+
+        final shadowingStep = loaded.steps.firstWhere(
+          (step) => step.stepType == LessonStepType.shadowing,
+        );
+        expect(
+          shadowingStep.speakingStages.map((stage) => stage.kind).toList(),
+          <LessonSpeakingStageKind>[
+            LessonSpeakingStageKind.listen,
+            LessonSpeakingStageKind.chunkPractice,
+            LessonSpeakingStageKind.shadowAlong,
+          ],
+        );
+        expect(shadowingStep.practiceChunks.length, greaterThanOrEqualTo(2));
 
         // Verify all speaking steps provide a non-recording accessibility fallback
         final speakingSteps = loaded.steps.where(
@@ -447,6 +472,51 @@ void main() {
           isTrue,
         );
         expect(result.hasCode('shadowing_requires_chunks'), isTrue);
+      },
+    );
+
+    test(
+      'rejects invalid guided speaking stages and misplaced stage fields',
+      () {
+        final mutatedSteps = List<LessonStep>.from(day1Pack.steps);
+        final twisterIndex = mutatedSteps.indexWhere(
+          (step) => step.stepType == LessonStepType.tongueTwister,
+        );
+        final twister = mutatedSteps[twisterIndex];
+        mutatedSteps[twisterIndex] = twister.copyWith(
+          speakingStages: <LessonSpeakingStage>[
+            twister.speakingStages[1].copyWith(
+              id: twister.speakingStages[0].id,
+            ),
+            twister.speakingStages[0],
+          ],
+        );
+
+        final shadowIndex = mutatedSteps.indexWhere(
+          (step) => step.stepType == LessonStepType.shadowing,
+        );
+        final shadowing = mutatedSteps[shadowIndex];
+        mutatedSteps[shadowIndex] = shadowing.copyWith(
+          speakingStages: shadowing.speakingStages.sublist(0, 2),
+        );
+
+        final warmUpIndex = mutatedSteps.indexWhere(
+          (step) => step.stepType == LessonStepType.quickRevision,
+        );
+        mutatedSteps[warmUpIndex] = mutatedSteps[warmUpIndex].copyWith(
+          speakingStages: twister.speakingStages,
+        );
+
+        final result = LessonSchemaValidator.validate(
+          day1Pack.copyWith(steps: mutatedSteps),
+        );
+        expect(result.hasCode('duplicate_speaking_stage_id'), isTrue);
+        expect(result.hasCode('tongue_twister_stages_invalid'), isTrue);
+        expect(result.hasCode('shadowing_stages_invalid'), isTrue);
+        expect(
+          result.hasCode('speaking_stages_require_twister_or_shadowing'),
+          isTrue,
+        );
       },
     );
 

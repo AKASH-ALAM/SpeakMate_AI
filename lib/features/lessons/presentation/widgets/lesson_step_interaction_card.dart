@@ -376,6 +376,9 @@ class LessonStepInteractionCard extends ConsumerWidget {
             step: step,
             isLocked: isLocked,
             completedSpeakingAloud: session.completedSpeakingAloud,
+            currentStage: session.currentSpeakingStage(step),
+            stageIndex: session.speakingStageIndex,
+            chunkIndex: session.speakingChunkIndex,
             showBangla: showBangla,
             onSpokeAloudChanged: notifier.markSpokeAloud,
           ),
@@ -499,6 +502,9 @@ class _SpeakingPractice extends StatelessWidget {
     required this.step,
     required this.isLocked,
     required this.completedSpeakingAloud,
+    required this.currentStage,
+    required this.stageIndex,
+    required this.chunkIndex,
     required this.showBangla,
     required this.onSpokeAloudChanged,
   });
@@ -506,6 +512,9 @@ class _SpeakingPractice extends StatelessWidget {
   final LessonStep step;
   final bool isLocked;
   final bool completedSpeakingAloud;
+  final LessonSpeakingStage? currentStage;
+  final int stageIndex;
+  final int chunkIndex;
   final bool showBangla;
   final ValueChanged<bool> onSpokeAloudChanged;
 
@@ -514,6 +523,7 @@ class _SpeakingPractice extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final roleplay = step.roleplayScenario;
+    final stage = currentStage;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -547,7 +557,16 @@ class _SpeakingPractice extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
         ],
-        if (step.practiceChunks.isNotEmpty) ...[
+        if (stage != null) ...[
+          _GuidedSpeakingStageCard(
+            step: step,
+            stage: stage,
+            stageIndex: stageIndex,
+            chunkIndex: chunkIndex,
+            showBangla: showBangla,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ] else if (step.practiceChunks.isNotEmpty) ...[
           Text(
             'Chunk-by-chunk practice',
             style: theme.textTheme.labelLarge?.copyWith(
@@ -583,18 +602,224 @@ class _SpeakingPractice extends StatelessWidget {
         ],
         Card(
           child: CheckboxListTile.adaptive(
+            key: ValueKey<String>('speaking_confirm_${step.id}'),
             value: completedSpeakingAloud,
             onChanged: isLocked
                 ? null
                 : (value) => onSpokeAloudChanged(value ?? false),
             controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('I said this aloud'),
+            title: Text(
+              stage == null
+                  ? 'I said this aloud'
+                  : _speakingConfirmationLabel(stage.kind),
+            ),
             subtitle: const Text(
               'Self-check only. This build does not record or upload your voice.',
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+String _speakingConfirmationLabel(LessonSpeakingStageKind kind) {
+  return switch (kind) {
+    LessonSpeakingStageKind.slowAndClear =>
+      'I said the line slowly and clearly',
+    LessonSpeakingStageKind.naturalSpeed =>
+      'I said the line at a natural speed',
+    LessonSpeakingStageKind.listen => 'I listened and understood the exchange',
+    LessonSpeakingStageKind.chunkPractice => 'I said this chunk aloud',
+    LessonSpeakingStageKind.shadowAlong => 'I shadowed the model',
+  };
+}
+
+class _GuidedSpeakingStageCard extends StatelessWidget {
+  const _GuidedSpeakingStageCard({
+    required this.step,
+    required this.stage,
+    required this.stageIndex,
+    required this.chunkIndex,
+    required this.showBangla,
+  });
+
+  final LessonStep step;
+  final LessonSpeakingStage stage;
+  final int stageIndex;
+  final int chunkIndex;
+  final bool showBangla;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final stageCount = step.speakingStages.length;
+    final isTwister = step.stepType == LessonStepType.tongueTwister;
+    final progressLabel = isTwister
+        ? 'Round ${stageIndex + 1} of $stageCount'
+        : 'Stage ${stageIndex + 1} of $stageCount';
+    final chunks = step.practiceChunks;
+    final isChunkStage =
+        stage.kind == LessonSpeakingStageKind.chunkPractice &&
+        chunks.isNotEmpty;
+    final safeChunkIndex = isChunkStage
+        ? chunkIndex.clamp(0, chunks.length - 1)
+        : 0;
+    final focusEn = stage.focusEn;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              progressLabel,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(stage.titleEn, style: theme.textTheme.titleSmall),
+            const SizedBox(height: AppSpacing.xs),
+            Text(stage.instructionEn, style: theme.textTheme.bodyMedium),
+            if (showBangla) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                stage.instructionBn,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.primary,
+                ),
+              ),
+            ],
+            if (focusEn != null && focusEn.trim().isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colorScheme.secondaryContainer.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(
+                          Icons.lightbulb_outline,
+                          size: 18,
+                          color: colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(focusEn, style: theme.textTheme.bodySmall),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            if (isChunkStage) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Chunk ${safeChunkIndex + 1} of ${chunks.length}',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              for (var i = 0; i < chunks.length; i++) ...[
+                if (i > 0) const SizedBox(height: AppSpacing.xs),
+                _ShadowingChunkRow(
+                  key: ValueKey<String>('speaking_chunk_${step.id}_$i'),
+                  text: chunks[i],
+                  isCurrent: i == safeChunkIndex,
+                  isCompleted: i < safeChunkIndex,
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShadowingChunkRow extends StatelessWidget {
+  const _ShadowingChunkRow({
+    super.key,
+    required this.text,
+    required this.isCurrent,
+    required this.isCompleted,
+  });
+
+  final String text;
+  final bool isCurrent;
+  final bool isCompleted;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final backgroundColor = isCurrent
+        ? colorScheme.primaryContainer
+        : isCompleted
+        ? colorScheme.surfaceContainerHighest
+        : colorScheme.surface;
+    final textColor = isCurrent
+        ? colorScheme.onPrimaryContainer
+        : colorScheme.onSurface;
+    final icon = isCompleted
+        ? Icons.check_circle
+        : isCurrent
+        ? Icons.play_circle_outline
+        : Icons.circle_outlined;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        border: Border.all(
+          color: isCurrent ? colorScheme.primary : colorScheme.outlineVariant,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: Icon(
+                icon,
+                size: 18,
+                color: isCurrent
+                    ? colorScheme.primary
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                text,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: textColor,
+                  fontWeight: isCurrent ? FontWeight.w600 : null,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

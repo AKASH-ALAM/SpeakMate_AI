@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "a1_w1_d1",
-  "version": 4,
+  "version": 5,
   "level": "a1",
   "unitId": "a1_week_1",
   "weekNumber": 1,
@@ -587,8 +587,8 @@
       "targetMinutes": 1,
       "difficulty": 2,
       "titleEn": "Tongue Twister: Gentle /f/ Flow",
-      "promptEn": "Say the line slowly and clearly first, keeping every /f/ light and audible before speeding up.",
-      "explanationBn": "দ্রুত বলার চেষ্টা না করে আগে ধীরে ও স্পষ্ট করে প্রতিটি /f/ ধ্বনি উচ্চারণ করুন। স্পষ্টতাই এখানে সবচেয়ে জরুরি।",
+      "promptEn": "Say the line slowly and clearly first, then at a natural speed. Keep every /f/ light and audible—clarity matters more than speed.",
+      "explanationBn": "আগে ধীরে ও স্পষ্ট করে প্রতিটি /f/ ধ্বনি উচ্চারণ করুন, তারপর স্বাভাবিক গতিতে বলুন। গতি নয়, স্পষ্টতাই এখানে মূল লক্ষ্য।",
       "audioAssetId": "aud_a1_w1_d1_twister_01",
       "hideTranscriptUntilAnswered": false,
       "options": [],
@@ -598,6 +598,24 @@
       "wordBank": [],
       "targetPhraseEn": "Five friendly friends feel fine on Friday.",
       "practiceChunks": [],
+      "speakingStages": [
+        {
+          "id": "a1_w1_d1_s06_slow",
+          "kind": "slow_and_clear",
+          "titleEn": "Round 1: Slow & clear",
+          "instructionEn": "Say the line slowly, word by word. Make every /f/ light and audible, and stop if you start to rush.",
+          "instructionBn": "প্রতিটি শব্দ আলাদা করে ধীরে বলুন। প্রতিটি /f/ হালকা ও স্পষ্ট রাখুন; তাড়াহুড়ো শুরু হলে থেমে আবার শুরু করুন।",
+          "focusEn": "Clarity focus: every /f/ in five, friendly, friends, feel, fine, and Friday."
+        },
+        {
+          "id": "a1_w1_d1_s06_natural",
+          "kind": "natural_speed",
+          "titleEn": "Round 2: Natural speed",
+          "instructionEn": "Say the line again at a comfortable natural speed. Keep the /f/ sounds clear so listeners still understand every word.",
+          "instructionBn": "এবার আরামদায়ক স্বাভাবিক গতিতে লাইনটি আবার বলুন। প্রতিটি /f/ স্পষ্ট রাখুন যেন শ্রোতা সহজে বুঝতে পারেন।",
+          "focusEn": "Clarity first: natural speed should never blur the /f/ sounds."
+        }
+      ],
       "roleplayScenario": null,
       "nonRecordingFallback": {
         "promptEn": "Non-recording check: In \"Five friendly friends feel fine on Friday\", which word does NOT start with the /f/ sound?",
@@ -612,8 +630,8 @@
         "explanationBn": "'on' শব্দটি স্বরধ্বনি দিয়ে শুরু হয়েছে; বাকি ছয়টি গুরুত্বপূর্ণ শব্দেই /f/ ধ্বনি আছে।"
       },
       "keyTakeaways": [],
-      "feedbackOnSuccessEn": "Great clarity practice! Keeping /f/ steady at a slow pace builds clean muscle memory.",
-      "feedbackOnSuccessBn": "দারুণ অনুশীলন! ধীরে ও স্পষ্ট করে অভ্যাস করলে স্বাভাবিক গতিতেও উচ্চারণ পরিষ্কার থাকবে।",
+      "feedbackOnSuccessEn": "Great clarity practice! You kept every /f/ light and clear at a slow pace, then held that clarity at a natural speed—speed never came at the cost of understanding.",
+      "feedbackOnSuccessBn": "দারুণ অনুশীলন! ধীরে ও স্পষ্ট করে প্রতিটি /f/ উচ্চারণের পর স্বাভাবিক গতিতেও স্পষ্টতা ধরে রেখেছেন—বোঝা যাওয়াই আসল লক্ষ্য।",
       "targetVocabIds": [
         "vocab_im_fine_thanks"
       ],
@@ -630,8 +648,8 @@
       "targetMinutes": 3,
       "difficulty": 1,
       "titleEn": "Shadowing: Warm Morning Exchange",
-      "promptEn": "Listen to the full exchange, practice each short chunk, then shadow along with the speaker's rhythm.",
-      "explanationBn": "প্রথমে পুরো বাক্যটি শুনুন, তারপর ছোট অংশ ভেঙে ভেঙে এবং শেষে স্পিকারের ছন্দের সাথে মিলিয়ে বলার অনুশীলন করুন।",
+      "promptEn": "Listen to the full exchange, read the transcript, practise each short chunk, then shadow the speaker's rhythm with a short delay.",
+      "explanationBn": "প্রথমে পুরো কথোপকথন শুনে ট্রান্সক্রিপ্ট পড়ুন, তারপর ছোট অংশ ভেঙে অনুশীলন করুন এবং শেষে স্পিকারের ছন্দের সাথে মিলিয়ে বলুন।",
       "audioAssetId": "aud_a1_w1_d1_shadow_01",
       "hideTranscriptUntilAnswered": false,
       "options": [],
@@ -644,6 +662,31 @@
         "Good morning!",
         "How are you today?",
         "I'm doing well, thank you."
+      ],
+      "speakingStages": [
+        {
+          "id": "a1_w1_d1_s07_listen",
+          "kind": "listen",
+          "titleEn": "Stage 1: Listen & understand",
+          "instructionEn": "Play the full exchange once and read the transcript above. Notice where the speakers pause and which words they stress.",
+          "instructionBn": "পুরো কথোপকথনটি একবার শুনে উপরের ট্রান্সক্রিপ্ট পড়ুন। খেয়াল করুন কোথায় থামছেন এবং কোন শব্দে জোর দিচ্ছেন। 'I'm doing well' মানে 'আমি ভালো আছি' এবং 'How are you today?'-তে 'are you' প্রায় একসাথে শোনায়।",
+          "focusEn": "Listen for the warm stress on MOR-ning and to-DAY."
+        },
+        {
+          "id": "a1_w1_d1_s07_chunks",
+          "kind": "chunk_practice",
+          "titleEn": "Stage 2: Chunk by chunk",
+          "instructionEn": "Replay the clip and repeat only the highlighted chunk. Match its rhythm before moving to the next chunk.",
+          "instructionBn": "ক্লিপটি আবার চালিয়ে শুধু হাইলাইট করা অংশটি বলুন। ছন্দ মিলিয়ে তবেই পরের অংশে যান।"
+        },
+        {
+          "id": "a1_w1_d1_s07_shadow",
+          "kind": "shadow_along",
+          "titleEn": "Stage 3: Shadow the model",
+          "instructionEn": "Play the clip and shadow the speaker with a short delay, or speak along if that feels comfortable. Copy the rhythm and stress, not just the words.",
+          "instructionBn": "ক্লিপটি চালিয়ে স্পিকারের ঠিক পরে ছোট বিরতি দিয়ে একই ছন্দে বলুন, চাইলে সাথে সাথেও বলতে পারেন। শুধু শব্দ নয়, ছন্দ ও জোরও অনুকরণ করুন।",
+          "focusEn": "Short-delay shadowing: clarity and rhythm matter more than speed."
+        }
       ],
       "roleplayScenario": null,
       "nonRecordingFallback": {
@@ -658,8 +701,8 @@
         "explanationBn": "'MOR-ning' এবং 'to-DAY'-তে হালকা জোর দিলে ইংরেজি সম্ভাষণটি প্রাণবন্ত ও স্বাভাবিক শোনায়।"
       },
       "keyTakeaways": [],
-      "feedbackOnSuccessEn": "Nice rhythm! Matching natural stress on 'morning' and 'today' makes greetings sound warm and confident.",
-      "feedbackOnSuccessBn": "খুব সুন্দর ছন্দ! 'morning' ও 'today'-তে স্বাভাবিক জোর দিলে কথাটা অনেক আন্তরিক শোনায়।",
+      "feedbackOnSuccessEn": "Nice rhythm! You moved from listening to chunks to shadowing, keeping natural stress on 'morning' and 'today' so the greeting sounds warm and clear.",
+      "feedbackOnSuccessBn": "খুব সুন্দর ছন্দ! শোনা থেকে অংশভিত্তিক অনুশীলন এবং শেষে স্পিকারের সাথে মিলিয়ে বলার মাধ্যমে 'morning' ও 'today'-এর স্বাভাবিক জোর ধরে রেখেছেন।",
       "targetVocabIds": [
         "vocab_good_morning",
         "vocab_how_are_you"

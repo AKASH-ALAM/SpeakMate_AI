@@ -437,6 +437,116 @@ void main() {
     expect(find.text('Play'), findsOneWidget);
   });
 
+  testWidgets(
+    'guides tongue twister rounds from slow clarity to natural speed',
+    (tester) async {
+      useTallViewport(tester);
+      final container = await pumpPlayer(tester);
+      final notifier = container.read(lessonSessionProvider.notifier);
+      final twister = pack.steps[5];
+
+      for (var i = 0; i < 5; i++) {
+        notifier.advanceToNextStep(pack);
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.text('Step 6 of 11'), findsOneWidget);
+      expect(find.text('Round 1 of 2'), findsOneWidget);
+      expect(find.text(twister.speakingStages[0].titleEn), findsOneWidget);
+      expect(
+        find.text(twister.speakingStages[0].instructionEn),
+        findsOneWidget,
+      );
+      expect(find.text(twister.speakingStages[0].focusEn!), findsOneWidget);
+      expect(find.text('I said the line slowly and clearly'), findsOneWidget);
+      expect(find.text('Next Round'), findsOneWidget);
+      expect(find.text('Check Answer'), findsNothing);
+      expect(
+        find.text('Practise this stage, then tick the box to continue.'),
+        findsOneWidget,
+      );
+
+      await tapText(tester, 'I said the line slowly and clearly');
+      await tapText(tester, 'Next Round');
+
+      expect(find.text('Round 2 of 2'), findsOneWidget);
+      expect(find.text(twister.speakingStages[1].titleEn), findsOneWidget);
+      expect(find.text(twister.speakingStages[1].focusEn!), findsOneWidget);
+      expect(find.text('I said the line at a natural speed'), findsOneWidget);
+      expect(find.text('Next Round'), findsNothing);
+      expect(find.text('Check Answer'), findsOneWidget);
+
+      await tapText(tester, 'I said the line at a natural speed');
+      await tapText(tester, 'Check Answer');
+
+      expect(find.text('Speaking practice logged'), findsOneWidget);
+      expect(find.textContaining('Great clarity practice!'), findsOneWidget);
+      await tapText(tester, 'Next Step');
+      expect(find.text('Step 7 of 11'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'guides shadowing from listening through chunks to shadowing along',
+    (tester) async {
+      useTallViewport(tester);
+      final container = await pumpPlayer(tester);
+      final notifier = container.read(lessonSessionProvider.notifier);
+      final shadowing = pack.steps[6];
+
+      for (var i = 0; i < 6; i++) {
+        notifier.advanceToNextStep(pack);
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.text('Step 7 of 11'), findsOneWidget);
+      expect(find.text('Stage 1 of 3'), findsOneWidget);
+      expect(find.text(shadowing.speakingStages[0].titleEn), findsOneWidget);
+      expect(
+        find.text('I listened and understood the exchange'),
+        findsOneWidget,
+      );
+      expect(find.text('Next Stage'), findsOneWidget);
+      expect(find.text('Transcript (English)'), findsOneWidget);
+
+      await tapText(tester, 'I listened and understood the exchange');
+      await tapText(tester, 'Next Stage');
+
+      expect(find.text('Stage 2 of 3'), findsOneWidget);
+      expect(find.text('Chunk 1 of 3'), findsOneWidget);
+      expect(find.text(shadowing.practiceChunks[0]), findsOneWidget);
+      expect(find.text('I said this chunk aloud'), findsOneWidget);
+      expect(find.text('Next Chunk'), findsOneWidget);
+
+      await tapText(tester, 'I said this chunk aloud');
+      await tapText(tester, 'Next Chunk');
+      expect(find.text('Chunk 2 of 3'), findsOneWidget);
+      expect(find.text(shadowing.practiceChunks[1]), findsOneWidget);
+      expect(find.text('I said this chunk aloud'), findsOneWidget);
+
+      await tapText(tester, 'I said this chunk aloud');
+      await tapText(tester, 'Next Chunk');
+      expect(find.text('Chunk 3 of 3'), findsOneWidget);
+      expect(find.text(shadowing.practiceChunks[2]), findsOneWidget);
+      expect(find.text('Next Chunk'), findsNothing);
+      expect(find.text('Next Stage'), findsOneWidget);
+
+      await tapText(tester, 'I said this chunk aloud');
+      await tapText(tester, 'Next Stage');
+
+      expect(find.text('Stage 3 of 3'), findsOneWidget);
+      expect(find.text(shadowing.speakingStages[2].titleEn), findsOneWidget);
+      expect(find.text('I shadowed the model'), findsOneWidget);
+      expect(find.text('Check Answer'), findsOneWidget);
+
+      await tapText(tester, 'I shadowed the model');
+      await tapText(tester, 'Check Answer');
+
+      expect(find.text('Speaking practice logged'), findsOneWidget);
+      expect(find.textContaining('Nice rhythm!'), findsOneWidget);
+    },
+  );
+
   testWidgets('supports the non-recording speaking alternative', (
     tester,
   ) async {
@@ -705,6 +815,62 @@ void main() {
         find.text(pronunciation.pronunciationItems[1].promptEn),
         findsOneWidget,
       );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'renders guided speaking stages at 320x568 with 1.8x text in dark mode',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final container = await pumpPlayer(tester, theme: AppTheme.dark());
+      final notifier = container.read(lessonSessionProvider.notifier);
+      final shadowing = pack.steps[6];
+
+      for (var i = 0; i < 5; i++) {
+        notifier.advanceToNextStep(pack);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Round 1 of 2'), findsOneWidget);
+      expect(
+        find.text(pack.steps[5].speakingStages[0].focusEn!),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      notifier.advanceToNextStep(pack);
+      await tester.pumpAndSettle();
+      expect(find.text('Stage 1 of 3'), findsOneWidget);
+      expect(find.text(shadowing.speakingStages[0].titleEn), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      notifier.markSpokeAloud(true);
+      notifier.advanceToNextSpeakingStage(shadowing);
+      await tester.pumpAndSettle();
+      expect(find.text('Stage 2 of 3'), findsOneWidget);
+      expect(find.text('Chunk 1 of 3'), findsOneWidget);
+      expect(find.text(shadowing.practiceChunks[0]), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      for (var i = 0; i < shadowing.practiceChunks.length - 1; i++) {
+        notifier.markSpokeAloud(true);
+        notifier.advanceToNextSpeakingChunk(shadowing);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Chunk 3 of 3'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      notifier.markSpokeAloud(true);
+      notifier.advanceToNextSpeakingStage(shadowing);
+      await tester.pumpAndSettle();
+      expect(find.text('Stage 3 of 3'), findsOneWidget);
+      expect(find.text('I shadowed the model'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

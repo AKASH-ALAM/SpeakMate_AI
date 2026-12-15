@@ -632,6 +632,77 @@ abstract final class LessonSchemaValidator {
         }
       }
 
+      // Guided tongue twister and shadowing flows. Stages are optional so
+      // legacy speaking steps keep working, but when present they must match
+      // the pedagogy order for the activity type.
+      if (step.speakingStages.isNotEmpty) {
+        if (step.interactionType != ExerciseInteractionType.speakingPrompt ||
+            (step.stepType != LessonStepType.tongueTwister &&
+                step.stepType != LessonStepType.shadowing)) {
+          addIssue(
+            'speaking_stages_require_twister_or_shadowing',
+            '$path.speakingStages',
+            'Guided speaking stages are only valid on tongue twister or shadowing speaking prompt steps.',
+          );
+        }
+
+        final stageIds = <String>{};
+        for (var s = 0; s < step.speakingStages.length; s++) {
+          final stage = step.speakingStages[s];
+          final stagePath = '$path.speakingStages[$s]';
+          final normalizedStageId = stage.id.trim();
+          if (normalizedStageId.isEmpty) {
+            addIssue(
+              'empty_required_field',
+              '$stagePath.id',
+              'Speaking stage ID must not be empty.',
+            );
+          } else if (!stageIds.add(normalizedStageId)) {
+            addIssue(
+              'duplicate_speaking_stage_id',
+              '$stagePath.id',
+              'Duplicate speaking stage ID "$normalizedStageId".',
+            );
+          }
+          requireNonEmpty(stage.titleEn, '$stagePath.titleEn');
+          requireNonEmpty(stage.instructionEn, '$stagePath.instructionEn');
+          requireNonEmpty(stage.instructionBn, '$stagePath.instructionBn');
+          final focusEn = stage.focusEn;
+          if (focusEn != null) {
+            requireNonEmpty(focusEn, '$stagePath.focusEn');
+          }
+        }
+
+        if (step.stepType == LessonStepType.tongueTwister) {
+          final kinds = step.speakingStages.map((stage) => stage.kind).toList();
+          final matchesPedagogy =
+              kinds.length == 2 &&
+              kinds[0] == LessonSpeakingStageKind.slowAndClear &&
+              kinds[1] == LessonSpeakingStageKind.naturalSpeed;
+          if (!matchesPedagogy) {
+            addIssue(
+              'tongue_twister_stages_invalid',
+              '$path.speakingStages',
+              'Tongue twister guided stages must be slow_and_clear followed by natural_speed.',
+            );
+          }
+        } else if (step.stepType == LessonStepType.shadowing) {
+          final kinds = step.speakingStages.map((stage) => stage.kind).toList();
+          final matchesPedagogy =
+              kinds.length == 3 &&
+              kinds[0] == LessonSpeakingStageKind.listen &&
+              kinds[1] == LessonSpeakingStageKind.chunkPractice &&
+              kinds[2] == LessonSpeakingStageKind.shadowAlong;
+          if (!matchesPedagogy) {
+            addIssue(
+              'shadowing_stages_invalid',
+              '$path.speakingStages',
+              'Shadowing guided stages must be listen, chunk_practice, then shadow_along.',
+            );
+          }
+        }
+      }
+
       // Interaction type rules
       switch (step.interactionType) {
         case ExerciseInteractionType.singleChoice:

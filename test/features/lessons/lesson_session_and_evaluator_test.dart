@@ -666,6 +666,140 @@ void main() {
       },
     );
 
+    test(
+      'walks guided tongue twister rounds before logging speaking practice',
+      () {
+        for (var i = 0; i < 5; i++) {
+          notifier.advanceToNextStep(pack);
+        }
+        final twister = stepOf(LessonStepType.tongueTwister);
+        expect(state.currentStepIndex, 5);
+        expect(
+          state.currentSpeakingStage(twister)?.kind,
+          LessonSpeakingStageKind.slowAndClear,
+        );
+        expect(state.hasMoreSpeakingStages(twister), isTrue);
+        expect(state.isAtFinalSpeakingCheck(twister), isFalse);
+
+        // Cannot advance before confirming the slow-and-clear round.
+        notifier.advanceToNextSpeakingStage(twister);
+        expect(state.speakingStageIndex, 0);
+
+        notifier.markSpokeAloud(true);
+        notifier.checkCurrentStep(twister, preferences: preferences);
+        expect(state.latestEvaluation, isNull);
+        expect(state.speakingStageIndex, 0);
+
+        notifier.advanceToNextSpeakingStage(twister);
+        expect(state.speakingStageIndex, 1);
+        expect(state.completedSpeakingAloud, isFalse);
+        expect(
+          state.currentSpeakingStage(twister)?.kind,
+          LessonSpeakingStageKind.naturalSpeed,
+        );
+        expect(state.hasMoreSpeakingStages(twister), isFalse);
+        expect(state.isAtFinalSpeakingCheck(twister), isTrue);
+
+        notifier.checkCurrentStep(twister, preferences: preferences);
+        expect(state.latestEvaluation, isNull);
+        notifier.markSpokeAloud(true);
+        notifier.checkCurrentStep(twister, preferences: preferences);
+        expect(state.latestEvaluation?.isCorrect, isTrue);
+        expect(state.stepRecords[twister.id]!.attemptsCount, 1);
+        expect(
+          state.stepRecords[twister.id]!.completedViaNonRecording,
+          isFalse,
+        );
+
+        notifier.advanceToNextStep(pack);
+        expect(state.currentStepIndex, 6);
+        expect(state.speakingStageIndex, 0);
+        expect(state.speakingChunkIndex, 0);
+        expect(state.completedSpeakingAloud, isFalse);
+
+        notifier.goToPreviousStep();
+        expect(state.currentStepIndex, 5);
+        expect(state.speakingStageIndex, 0);
+      },
+    );
+
+    test(
+      'walks shadowing stages and chunks before logging speaking practice',
+      () {
+        for (var i = 0; i < 6; i++) {
+          notifier.advanceToNextStep(pack);
+        }
+        final shadowing = stepOf(LessonStepType.shadowing);
+        expect(state.currentStepIndex, 6);
+        expect(shadowing.speakingStages, hasLength(3));
+        expect(
+          state.currentSpeakingStage(shadowing)?.kind,
+          LessonSpeakingStageKind.listen,
+        );
+        expect(state.isAtFinalSpeakingCheck(shadowing), isFalse);
+
+        notifier.markSpokeAloud(true);
+        notifier.advanceToNextSpeakingStage(shadowing);
+        expect(state.speakingStageIndex, 1);
+        expect(state.speakingChunkIndex, 0);
+        expect(state.completedSpeakingAloud, isFalse);
+        expect(
+          state.currentSpeakingStage(shadowing)?.kind,
+          LessonSpeakingStageKind.chunkPractice,
+        );
+        expect(state.hasMoreSpeakingChunks(shadowing), isTrue);
+        expect(state.isAtFinalSpeakingCheck(shadowing), isFalse);
+
+        // Cannot jump to the shadow stage while chunks remain.
+        notifier.advanceToNextSpeakingStage(shadowing);
+        expect(state.speakingStageIndex, 1);
+        // Cannot skip a chunk without confirming it.
+        notifier.advanceToNextSpeakingChunk(shadowing);
+        expect(state.speakingChunkIndex, 0);
+
+        notifier.markSpokeAloud(true);
+        notifier.advanceToNextSpeakingChunk(shadowing);
+        expect(state.speakingChunkIndex, 1);
+        expect(state.completedSpeakingAloud, isFalse);
+        expect(state.hasMoreSpeakingChunks(shadowing), isTrue);
+
+        notifier.markSpokeAloud(true);
+        notifier.advanceToNextSpeakingChunk(shadowing);
+        expect(state.speakingChunkIndex, 2);
+        expect(state.completedSpeakingAloud, isFalse);
+        expect(state.hasMoreSpeakingChunks(shadowing), isFalse);
+
+        // Last chunk still needs confirmation before moving on.
+        notifier.advanceToNextSpeakingStage(shadowing);
+        expect(state.speakingStageIndex, 1);
+
+        notifier.markSpokeAloud(true);
+        notifier.advanceToNextSpeakingStage(shadowing);
+        expect(state.speakingStageIndex, 2);
+        expect(state.speakingChunkIndex, 0);
+        expect(state.completedSpeakingAloud, isFalse);
+        expect(
+          state.currentSpeakingStage(shadowing)?.kind,
+          LessonSpeakingStageKind.shadowAlong,
+        );
+        expect(state.isAtFinalSpeakingCheck(shadowing), isTrue);
+
+        notifier.markSpokeAloud(true);
+        notifier.checkCurrentStep(shadowing, preferences: preferences);
+        expect(state.latestEvaluation?.isCorrect, isTrue);
+        expect(state.stepRecords[shadowing.id]!.attemptsCount, 1);
+        expect(
+          state.stepRecords[shadowing.id]!.completedViaNonRecording,
+          isFalse,
+        );
+
+        notifier.restartLesson();
+        expect(state.speakingStageIndex, 0);
+        expect(state.speakingChunkIndex, 0);
+        expect(state.completedSpeakingAloud, isFalse);
+      },
+    );
+
     test('non-recording fallback is used and the override resets per step', () {
       for (var i = 0; i < 5; i++) {
         notifier.advanceToNextStep(pack);

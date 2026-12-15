@@ -1080,6 +1080,98 @@ class LessonPronunciationItem {
   };
 }
 
+enum LessonSpeakingStageKind {
+  slowAndClear('slow_and_clear'),
+  naturalSpeed('natural_speed'),
+  listen('listen'),
+  chunkPractice('chunk_practice'),
+  shadowAlong('shadow_along');
+
+  const LessonSpeakingStageKind(this.wireName);
+
+  final String wireName;
+
+  static LessonSpeakingStageKind parse(Object? raw, String fieldPath) {
+    final value = _requireString(raw, fieldPath);
+    for (final item in LessonSpeakingStageKind.values) {
+      if (item.wireName == value) {
+        return item;
+      }
+    }
+    throw LessonFormatException(
+      'Unknown LessonSpeakingStageKind "$value" at $fieldPath.',
+    );
+  }
+}
+
+/// A guided stage inside a tongue twister or shadowing speaking activity.
+@immutable
+class LessonSpeakingStage {
+  const LessonSpeakingStage({
+    required this.id,
+    required this.kind,
+    required this.titleEn,
+    required this.instructionEn,
+    required this.instructionBn,
+    this.focusEn,
+  });
+
+  factory LessonSpeakingStage.fromJson(
+    Map<String, Object?> json, {
+    required String path,
+  }) {
+    return LessonSpeakingStage(
+      id: _requireString(json['id'], '$path.id'),
+      kind: LessonSpeakingStageKind.parse(json['kind'], '$path.kind'),
+      titleEn: _requireString(json['titleEn'], '$path.titleEn'),
+      instructionEn: _requireString(
+        json['instructionEn'],
+        '$path.instructionEn',
+      ),
+      instructionBn: _requireString(
+        json['instructionBn'],
+        '$path.instructionBn',
+      ),
+      focusEn: _optionalString(json['focusEn'], '$path.focusEn'),
+    );
+  }
+
+  final String id;
+  final LessonSpeakingStageKind kind;
+  final String titleEn;
+  final String instructionEn;
+  final String instructionBn;
+  final String? focusEn;
+
+  LessonSpeakingStage copyWith({
+    String? id,
+    LessonSpeakingStageKind? kind,
+    String? titleEn,
+    String? instructionEn,
+    String? instructionBn,
+    String? focusEn,
+    bool clearFocusEn = false,
+  }) {
+    return LessonSpeakingStage(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      titleEn: titleEn ?? this.titleEn,
+      instructionEn: instructionEn ?? this.instructionEn,
+      instructionBn: instructionBn ?? this.instructionBn,
+      focusEn: clearFocusEn ? null : (focusEn ?? this.focusEn),
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'kind': kind.wireName,
+    'titleEn': titleEn,
+    'instructionEn': instructionEn,
+    'instructionBn': instructionBn,
+    'focusEn': focusEn,
+  };
+}
+
 @immutable
 class LessonStep {
   const LessonStep({
@@ -1106,6 +1198,7 @@ class LessonStep {
     this.wordBank = const <String>[],
     this.targetPhraseEn,
     this.practiceChunks = const <String>[],
+    this.speakingStages = const <LessonSpeakingStage>[],
     this.roleplayScenario,
     this.nonRecordingFallback,
     this.keyTakeaways = const <String>[],
@@ -1150,6 +1243,16 @@ class LessonStep {
         LessonPronunciationItem.fromJson(
           _requireMap(rawPronunciationItems[i], '$path.pronunciationItems[$i]'),
           path: '$path.pronunciationItems[$i]',
+        ),
+    ];
+    final rawSpeakingStages = json['speakingStages'] == null
+        ? const <Object?>[]
+        : _requireList(json['speakingStages'], '$path.speakingStages');
+    final parsedSpeakingStages = <LessonSpeakingStage>[
+      for (var i = 0; i < rawSpeakingStages.length; i++)
+        LessonSpeakingStage.fromJson(
+          _requireMap(rawSpeakingStages[i], '$path.speakingStages[$i]'),
+          path: '$path.speakingStages[$i]',
         ),
     ];
 
@@ -1209,6 +1312,9 @@ class LessonStep {
       ),
       practiceChunks: List<String>.unmodifiable(
         _optionalStringList(json['practiceChunks'], '$path.practiceChunks'),
+      ),
+      speakingStages: List<LessonSpeakingStage>.unmodifiable(
+        parsedSpeakingStages,
       ),
       roleplayScenario: rawRoleplay == null
           ? null
@@ -1272,6 +1378,7 @@ class LessonStep {
   final List<String> wordBank;
   final String? targetPhraseEn;
   final List<String> practiceChunks;
+  final List<LessonSpeakingStage> speakingStages;
   final RoleplayScenario? roleplayScenario;
   final NonRecordingFallback? nonRecordingFallback;
   final List<String> keyTakeaways;
@@ -1286,6 +1393,8 @@ class LessonStep {
   bool get hasDictationItems => dictationItems.isNotEmpty;
 
   bool get hasPronunciationItems => pronunciationItems.isNotEmpty;
+
+  bool get hasSpeakingStages => speakingStages.isNotEmpty;
 
   /// The main-idea question plus any detail questions. Always at least 1.
   int get comprehensionQuestionCount => 1 + detailQuestions.length;
@@ -1317,6 +1426,15 @@ class LessonStep {
     return pronunciationItems[itemIndex];
   }
 
+  /// Returns the guided speaking stage for a 0-based stage index, or null when
+  /// out of range.
+  LessonSpeakingStage? speakingStageAt(int stageIndex) {
+    if (stageIndex < 0 || stageIndex >= speakingStages.length) {
+      return null;
+    }
+    return speakingStages[stageIndex];
+  }
+
   LessonStep copyWith({
     String? id,
     int? stepOrder,
@@ -1345,6 +1463,7 @@ class LessonStep {
     String? targetPhraseEn,
     bool clearTargetPhraseEn = false,
     List<String>? practiceChunks,
+    List<LessonSpeakingStage>? speakingStages,
     RoleplayScenario? roleplayScenario,
     bool clearRoleplayScenario = false,
     NonRecordingFallback? nonRecordingFallback,
@@ -1389,6 +1508,7 @@ class LessonStep {
           ? null
           : (targetPhraseEn ?? this.targetPhraseEn),
       practiceChunks: practiceChunks ?? this.practiceChunks,
+      speakingStages: speakingStages ?? this.speakingStages,
       roleplayScenario: clearRoleplayScenario
           ? null
           : (roleplayScenario ?? this.roleplayScenario),
@@ -1432,6 +1552,7 @@ class LessonStep {
     'wordBank': wordBank,
     'targetPhraseEn': targetPhraseEn,
     'practiceChunks': practiceChunks,
+    'speakingStages': [for (final stage in speakingStages) stage.toJson()],
     'roleplayScenario': roleplayScenario?.toJson(),
     'nonRecordingFallback': nonRecordingFallback?.toJson(),
     'keyTakeaways': keyTakeaways,

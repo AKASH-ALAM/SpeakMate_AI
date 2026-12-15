@@ -266,6 +266,12 @@ class _LessonActionBar extends ConsumerWidget {
     final hasMoreQuestions = session.hasMoreComprehensionQuestions(step);
     final hasMoreDictationItems = session.hasMoreDictationItems(step);
     final hasMorePronunciationItems = session.hasMorePronunciationItems(step);
+    final currentSpeakingStage = session.currentSpeakingStage(step);
+    final guidedSpeakingActive =
+        currentSpeakingStage != null &&
+        !session.effectiveNonRecordingMode(preferences);
+    final atFinalSpeakingCheck = session.isAtFinalSpeakingCheck(step);
+    final hasMoreSpeakingChunks = session.hasMoreSpeakingChunks(step);
     final submission = session.buildSubmission(preferences, step);
     final canSubmit = LessonAnswerEvaluator.canSubmit(step, submission);
 
@@ -293,13 +299,32 @@ class _LessonActionBar extends ConsumerWidget {
               onPressed: notifier.goToPreviousStep,
             )
           : null;
-      primary = SmPrimaryButton(
-        label: 'Check Answer',
-        icon: Icons.fact_check_outlined,
-        onPressed: canSubmit
-            ? () => notifier.checkCurrentStep(step, preferences: preferences)
-            : null,
-      );
+      if (guidedSpeakingActive && !atFinalSpeakingCheck) {
+        final isChunkStep =
+            currentSpeakingStage.kind == LessonSpeakingStageKind.chunkPractice;
+        final label = isChunkStep && hasMoreSpeakingChunks
+            ? 'Next Chunk'
+            : step.stepType == LessonStepType.tongueTwister
+            ? 'Next Round'
+            : 'Next Stage';
+        primary = SmPrimaryButton(
+          label: label,
+          icon: Icons.arrow_forward,
+          onPressed: session.completedSpeakingAloud
+              ? (isChunkStep && hasMoreSpeakingChunks
+                    ? () => notifier.advanceToNextSpeakingChunk(step)
+                    : () => notifier.advanceToNextSpeakingStage(step))
+              : null,
+        );
+      } else {
+        primary = SmPrimaryButton(
+          label: 'Check Answer',
+          icon: Icons.fact_check_outlined,
+          onPressed: canSubmit
+              ? () => notifier.checkCurrentStep(step, preferences: preferences)
+              : null,
+        );
+      }
     } else if (evaluation.isCorrect) {
       secondary = hasPrevious
           ? SmSecondaryButton(
@@ -400,12 +425,35 @@ String _submitHint(
     ),
     ExerciseInteractionType.wordOrder =>
       'Build your sentence from the word bank first.',
-    ExerciseInteractionType.speakingPrompt =>
-      session.effectiveNonRecordingMode(preferences)
-          ? 'Choose the most natural response to check your answer.'
-          : 'Tick "I said this aloud" after practising to check your answer.',
+    ExerciseInteractionType.speakingPrompt => _speakingSubmitHint(
+      step,
+      session,
+      preferences,
+    ),
     ExerciseInteractionType.summaryReview => 'Finish the lesson when ready.',
   };
+}
+
+String _speakingSubmitHint(
+  LessonStep step,
+  LessonSessionState session,
+  LearnerPreferences preferences,
+) {
+  if (session.effectiveNonRecordingMode(preferences)) {
+    return 'Choose the most natural response to check your answer.';
+  }
+  final stage = session.currentSpeakingStage(step);
+  if (stage != null) {
+    if (!session.isAtFinalSpeakingCheck(step)) {
+      if (stage.kind == LessonSpeakingStageKind.chunkPractice &&
+          session.hasMoreSpeakingChunks(step)) {
+        return 'Say the highlighted chunk, then tick the box to continue.';
+      }
+      return 'Practise this stage, then tick the box to continue.';
+    }
+    return 'Tick the self-check box after practising to check your answer.';
+  }
+  return 'Tick "I said this aloud" after practising to check your answer.';
 }
 
 String _textInputSubmitHint(LessonDictationItem? item) {
