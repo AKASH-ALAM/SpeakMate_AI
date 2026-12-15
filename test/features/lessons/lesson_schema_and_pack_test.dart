@@ -31,7 +31,7 @@ void main() {
 
         expect(loaded.id, 'a1_w1_d1');
         expect(loaded.level, CefrInspiredLevel.a1);
-        expect(loaded.version, 3);
+        expect(loaded.version, 4);
         expect(loaded.weekNumber, 1);
         expect(loaded.dayNumber, 1);
         expect(loaded.targetVocabulary.length, 8);
@@ -72,6 +72,27 @@ void main() {
         );
         expect(dictationStep.dictationItems.first.canonicalAnswer, isNotEmpty);
         expect(dictationStep.dictationItems.last.promptEn, contains('____'));
+
+        final pronunciationStep = loaded.steps.firstWhere(
+          (step) => step.stepType == LessonStepType.pronunciationLab,
+        );
+        expect(pronunciationStep.hasPronunciationItems, isTrue);
+        expect(pronunciationStep.pronunciationItems.length, 3);
+        expect(
+          pronunciationStep.pronunciationItems
+              .map((item) => item.kind)
+              .toList(),
+          <LessonPronunciationItemKind>[
+            LessonPronunciationItemKind.targetSound,
+            LessonPronunciationItemKind.minimalPair,
+            LessonPronunciationItemKind.targetSound,
+          ],
+        );
+        expect(pronunciationStep.hideTranscriptUntilAnswered, isTrue);
+        final minimalPair = pronunciationStep.pronunciationItems[1];
+        expect(minimalPair.options, hasLength(2));
+        expect(minimalPair.meaningDifferenceEn, isNotEmpty);
+        expect(minimalPair.meaningDifferenceBn, isNotEmpty);
 
         // Verify all speaking steps provide a non-recording accessibility fallback
         final speakingSteps = loaded.steps.where(
@@ -284,6 +305,110 @@ void main() {
           day1Pack.copyWith(steps: mixedSteps),
         );
         expect(mixedResult.hasCode('mixed_detail_and_dictation_items'), isTrue);
+      },
+    );
+
+    test(
+      'rejects invalid pronunciation items, missing meaning differences, and misplaced labs',
+      () {
+        final pronunciationIndex = day1Pack.steps.indexWhere(
+          (step) => step.stepType == LessonStepType.pronunciationLab,
+        );
+        final pronunciationStep = day1Pack.steps[pronunciationIndex];
+        final targetSound = pronunciationStep.pronunciationItems[0];
+        final minimalPair = pronunciationStep.pronunciationItems[1];
+
+        final invalidItemsSteps = List<LessonStep>.from(day1Pack.steps);
+        invalidItemsSteps[pronunciationIndex] = pronunciationStep.copyWith(
+          pronunciationItems: <LessonPronunciationItem>[
+            targetSound.copyWith(id: minimalPair.id),
+            minimalPair.copyWith(
+              options: const <String>['fine', 'pine', 'vine'],
+              meaningDifferenceEn: '   ',
+              meaningDifferenceBn: '   ',
+            ),
+          ],
+        );
+        final invalidItemsResult = LessonSchemaValidator.validate(
+          day1Pack.copyWith(steps: invalidItemsSteps),
+        );
+        expect(
+          invalidItemsResult.hasCode('duplicate_pronunciation_item_id'),
+          isTrue,
+        );
+        expect(
+          invalidItemsResult.hasCode('minimal_pair_requires_two_options'),
+          isTrue,
+        );
+        expect(
+          invalidItemsResult.hasCode(
+            'minimal_pair_requires_meaning_difference',
+          ),
+          isTrue,
+        );
+
+        final incompleteMeaningSteps = List<LessonStep>.from(day1Pack.steps);
+        incompleteMeaningSteps[pronunciationIndex] = pronunciationStep.copyWith(
+          pronunciationItems: <LessonPronunciationItem>[
+            targetSound.copyWith(meaningDifferenceEn: 'Only English text'),
+            minimalPair,
+          ],
+        );
+        final incompleteMeaningResult = LessonSchemaValidator.validate(
+          day1Pack.copyWith(steps: incompleteMeaningSteps),
+        );
+        expect(
+          incompleteMeaningResult.hasCode(
+            'incomplete_pronunciation_meaning_difference',
+          ),
+          isTrue,
+        );
+
+        final hiddenTranscriptSteps = List<LessonStep>.from(day1Pack.steps);
+        hiddenTranscriptSteps[pronunciationIndex] = pronunciationStep.copyWith(
+          hideTranscriptUntilAnswered: false,
+        );
+        final hiddenTranscriptResult = LessonSchemaValidator.validate(
+          day1Pack.copyWith(steps: hiddenTranscriptSteps),
+        );
+        expect(
+          hiddenTranscriptResult.hasCode(
+            'pronunciation_transcript_must_be_hidden',
+          ),
+          isTrue,
+        );
+
+        final replacedOptionsSteps = List<LessonStep>.from(day1Pack.steps);
+        replacedOptionsSteps[pronunciationIndex] = pronunciationStep.copyWith(
+          options: const <String>['fine', 'pine'],
+          correctOptionIndex: 0,
+        );
+        final replacedOptionsResult = LessonSchemaValidator.validate(
+          day1Pack.copyWith(steps: replacedOptionsSteps),
+        );
+        expect(
+          replacedOptionsResult.hasCode(
+            'pronunciation_items_replace_step_options',
+          ),
+          isTrue,
+        );
+
+        final misplacedSteps = List<LessonStep>.from(day1Pack.steps);
+        final warmUpIndex = misplacedSteps.indexWhere(
+          (step) => step.stepType == LessonStepType.quickRevision,
+        );
+        misplacedSteps[warmUpIndex] = misplacedSteps[warmUpIndex].copyWith(
+          pronunciationItems: pronunciationStep.pronunciationItems,
+        );
+        final misplacedResult = LessonSchemaValidator.validate(
+          day1Pack.copyWith(steps: misplacedSteps),
+        );
+        expect(
+          misplacedResult.hasCode(
+            'pronunciation_items_require_pronunciation_lab',
+          ),
+          isTrue,
+        );
       },
     );
 

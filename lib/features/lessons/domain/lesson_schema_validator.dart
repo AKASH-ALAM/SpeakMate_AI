@@ -540,17 +540,118 @@ abstract final class LessonSchemaValidator {
         }
       }
 
+      // Target-sound and minimal-pair checks belong to a pronunciation lab
+      // single-choice step with an audio example and hidden transcript.
+      if (step.pronunciationItems.isNotEmpty) {
+        if (step.stepType != LessonStepType.pronunciationLab ||
+            step.interactionType != ExerciseInteractionType.singleChoice ||
+            step.audioAssetId == null ||
+            step.audioAssetId!.trim().isEmpty) {
+          addIssue(
+            'pronunciation_items_require_pronunciation_lab',
+            '$path.pronunciationItems',
+            'Pronunciation items require a single-choice pronunciation_lab step with an audio asset.',
+          );
+        }
+        if (!step.hideTranscriptUntilAnswered) {
+          addIssue(
+            'pronunciation_transcript_must_be_hidden',
+            '$path.hideTranscriptUntilAnswered',
+            'Pronunciation lab items must hide the transcript until all checks are completed.',
+          );
+        }
+
+        final pronunciationItemIds = <String>{};
+        for (var p = 0; p < step.pronunciationItems.length; p++) {
+          final item = step.pronunciationItems[p];
+          final itemPath = '$path.pronunciationItems[$p]';
+          final normalizedItemId = item.id.trim();
+          if (normalizedItemId.isEmpty) {
+            addIssue(
+              'empty_required_field',
+              '$itemPath.id',
+              'Pronunciation item ID must not be empty.',
+            );
+          } else if (!pronunciationItemIds.add(normalizedItemId)) {
+            addIssue(
+              'duplicate_pronunciation_item_id',
+              '$itemPath.id',
+              'Duplicate pronunciation item ID "$normalizedItemId".',
+            );
+          }
+          requireNonEmpty(item.soundFocusEn, '$itemPath.soundFocusEn');
+          requireNonEmpty(item.promptEn, '$itemPath.promptEn');
+          requireNonEmpty(
+            item.feedbackOnSuccessEn,
+            '$itemPath.feedbackOnSuccessEn',
+          );
+          requireNonEmpty(
+            item.feedbackOnSuccessBn,
+            '$itemPath.feedbackOnSuccessBn',
+          );
+          requireNonEmpty(item.explanationBn, '$itemPath.explanationBn');
+
+          if (item.kind == LessonPronunciationItemKind.minimalPair) {
+            if (item.options.length != 2) {
+              addIssue(
+                'minimal_pair_requires_two_options',
+                '$itemPath.options',
+                'Minimal-pair checks must provide exactly 2 contrasting word options.',
+              );
+            }
+            if ((item.meaningDifferenceEn?.trim().isEmpty ?? true) ||
+                (item.meaningDifferenceBn?.trim().isEmpty ?? true)) {
+              addIssue(
+                'minimal_pair_requires_meaning_difference',
+                itemPath,
+                'Minimal-pair checks must include both English and Bangla meaning differences.',
+              );
+            }
+          } else {
+            final hasMeaningEn =
+                item.meaningDifferenceEn?.trim().isNotEmpty ?? false;
+            final hasMeaningBn =
+                item.meaningDifferenceBn?.trim().isNotEmpty ?? false;
+            if (hasMeaningEn != hasMeaningBn) {
+              addIssue(
+                'incomplete_pronunciation_meaning_difference',
+                itemPath,
+                'Pronunciation meaning differences must provide both English and Bangla text or neither.',
+              );
+            }
+          }
+
+          _validateOptions(
+            options: item.options,
+            correctIndex: item.correctOptionIndex,
+            minCount: 2,
+            maxCount: 4,
+            fieldPath: itemPath,
+            addIssue: addIssue,
+          );
+        }
+      }
+
       // Interaction type rules
       switch (step.interactionType) {
         case ExerciseInteractionType.singleChoice:
-          _validateOptions(
-            options: step.options,
-            correctIndex: step.correctOptionIndex,
-            minCount: 2,
-            maxCount: 5,
-            fieldPath: path,
-            addIssue: addIssue,
-          );
+          if (step.pronunciationItems.isEmpty) {
+            _validateOptions(
+              options: step.options,
+              correctIndex: step.correctOptionIndex,
+              minCount: 2,
+              maxCount: 5,
+              fieldPath: path,
+              addIssue: addIssue,
+            );
+          } else if (step.options.isNotEmpty ||
+              step.correctOptionIndex != null) {
+            addIssue(
+              'pronunciation_items_replace_step_options',
+              '$path.options',
+              'A pronunciation lab with pronunciationItems must leave step options empty and correctOptionIndex null.',
+            );
+          }
         case ExerciseInteractionType.textInput:
           if (step.dictationItems.isEmpty &&
               (step.canonicalAnswer == null ||

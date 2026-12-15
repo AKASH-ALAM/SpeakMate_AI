@@ -242,6 +242,57 @@ void main() {
       },
     );
 
+    test('pronunciation items check target sound and minimal pair replies', () {
+      final pronunciation = stepOf(LessonStepType.pronunciationLab);
+      expect(pronunciation.hasPronunciationItems, isTrue);
+      expect(pronunciation.pronunciationItems, hasLength(3));
+      expect(
+        pronunciation.pronunciationItems[1].kind,
+        LessonPronunciationItemKind.minimalPair,
+      );
+
+      final targetSound = pronunciation.pronunciationItems.first;
+      final targetCorrect = LessonAnswerEvaluator.evaluatePronunciationItem(
+        targetSound,
+        targetSound.correctOptionIndex,
+      );
+      expect(targetCorrect.isCorrect, isTrue);
+      expect(targetCorrect.feedbackEn, contains('/f/'));
+      expect(targetCorrect.expectedAnswerDisplay, isNull);
+
+      final targetWrongIndex =
+          (targetSound.correctOptionIndex + 1) % targetSound.options.length;
+      final targetWrong = LessonAnswerEvaluator.evaluatePronunciationItem(
+        targetSound,
+        targetWrongIndex,
+      );
+      expect(targetWrong.isCorrect, isFalse);
+      expect(
+        targetWrong.headlineEn,
+        'Not quite — listen for the sound contrast',
+      );
+      expect(targetWrong.expectedAnswerDisplay, targetSound.correctOptionText);
+      expect(targetWrong.feedbackBn, targetSound.explanationBn);
+
+      final minimalPair = pronunciation.pronunciationItems[1];
+      final pairCorrect = LessonAnswerEvaluator.evaluatePronunciationItem(
+        minimalPair,
+        minimalPair.correctOptionIndex,
+      );
+      expect(pairCorrect.isCorrect, isTrue);
+      expect(pairCorrect.feedbackEn, contains('fine'));
+
+      final pairWrongIndex =
+          (minimalPair.correctOptionIndex + 1) % minimalPair.options.length;
+      final pairWrong = LessonAnswerEvaluator.evaluatePronunciationItem(
+        minimalPair,
+        pairWrongIndex,
+      );
+      expect(pairWrong.isCorrect, isFalse);
+      expect(pairWrong.expectedAnswerDisplay, minimalPair.correctOptionText);
+      expect(pairWrong.feedbackBn, minimalPair.explanationBn);
+    });
+
     test('word order matches the assembled sentence, not the bank order', () {
       final sentence = stepOf(LessonStepType.sentenceBuilding);
 
@@ -528,6 +579,93 @@ void main() {
       expect(state.transcriptRevealed, isFalse);
     });
 
+    test(
+      'walks target-sound and minimal-pair items before revealing transcript',
+      () {
+        final pronunciation = stepOf(LessonStepType.pronunciationLab);
+        for (var i = 0; i < 4; i++) {
+          notifier.advanceToNextStep(pack);
+        }
+        expect(state.currentStepIndex, 4);
+        expect(state.pronunciationItemIndex, 0);
+        expect(state.transcriptRevealed, isFalse);
+        expect(
+          state.currentPronunciationItem(pronunciation)?.id,
+          pronunciation.pronunciationItems[0].id,
+        );
+        expect(state.hasMorePronunciationItems(pronunciation), isTrue);
+
+        final firstItem = pronunciation.pronunciationItems[0];
+        notifier.selectOption(firstItem.correctOptionIndex);
+        notifier.checkCurrentStep(pronunciation, preferences: preferences);
+        expect(state.latestEvaluation?.isCorrect, isTrue);
+        expect(state.transcriptRevealed, isFalse);
+        expect(state.stepRecords[pronunciation.id]!.attemptsCount, 1);
+
+        notifier.advanceToNextPronunciationItem(pronunciation);
+        expect(state.pronunciationItemIndex, 1);
+        expect(state.selectedOptionIndex, isNull);
+        expect(state.latestEvaluation, isNull);
+        expect(
+          state.currentPronunciationItem(pronunciation)?.id,
+          pronunciation.pronunciationItems[1].id,
+        );
+
+        final minimalPair = pronunciation.pronunciationItems[1];
+        final wrongPairIndex =
+            (minimalPair.correctOptionIndex + 1) % minimalPair.options.length;
+        notifier.selectOption(wrongPairIndex);
+        notifier.checkCurrentStep(pronunciation, preferences: preferences);
+        expect(state.latestEvaluation?.isCorrect, isFalse);
+        expect(state.transcriptRevealed, isFalse);
+        expect(
+          state.stepRecords[pronunciation.id]!.correctOnFirstAttempt,
+          isFalse,
+        );
+        expect(state.stepRecords[pronunciation.id]!.attemptsCount, 2);
+        expect(
+          state.reviewRecommendedRecords.map((item) => item.stepId),
+          contains(pronunciation.id),
+        );
+
+        // A wrong minimal-pair answer must not advance to the next check.
+        notifier.advanceToNextPronunciationItem(pronunciation);
+        expect(state.pronunciationItemIndex, 1);
+
+        notifier.retryCurrentStep();
+        notifier.selectOption(minimalPair.correctOptionIndex);
+        notifier.checkCurrentStep(pronunciation, preferences: preferences);
+        expect(state.latestEvaluation?.isCorrect, isTrue);
+        expect(state.transcriptRevealed, isFalse);
+        expect(state.stepRecords[pronunciation.id]!.attemptsCount, 3);
+
+        notifier.advanceToNextPronunciationItem(pronunciation);
+        expect(state.pronunciationItemIndex, 2);
+        expect(state.selectedOptionIndex, isNull);
+        expect(state.hasMorePronunciationItems(pronunciation), isFalse);
+        expect(
+          state.currentPronunciationItem(pronunciation)?.id,
+          pronunciation.pronunciationItems[2].id,
+        );
+
+        final lastItem = pronunciation.pronunciationItems[2];
+        notifier.selectOption(lastItem.correctOptionIndex);
+        notifier.checkCurrentStep(pronunciation, preferences: preferences);
+        expect(state.latestEvaluation?.isCorrect, isTrue);
+        expect(state.transcriptRevealed, isTrue);
+        expect(state.stepRecords[pronunciation.id]!.attemptsCount, 4);
+        expect(
+          state.stepRecords[pronunciation.id]!.correctOnFirstAttempt,
+          isFalse,
+        );
+
+        notifier.advanceToNextStep(pack);
+        expect(state.currentStepIndex, 5);
+        expect(state.pronunciationItemIndex, 0);
+        expect(state.transcriptRevealed, isFalse);
+      },
+    );
+
     test('non-recording fallback is used and the override resets per step', () {
       for (var i = 0; i < 5; i++) {
         notifier.advanceToNextStep(pack);
@@ -609,6 +747,20 @@ void main() {
 }
 
 void _submitCorrectAnswer(LessonSessionNotifier notifier, LessonStep step) {
+  if (step.hasPronunciationItems) {
+    for (var i = 0; i < step.pronunciationItems.length; i++) {
+      if (i > 0) {
+        notifier.advanceToNextPronunciationItem(step);
+      }
+      notifier.selectOption(step.pronunciationItems[i].correctOptionIndex);
+      notifier.checkCurrentStep(
+        step,
+        preferences: const LearnerPreferences(onboardingCompleted: true),
+      );
+    }
+    return;
+  }
+
   if (step.hasDictationItems) {
     for (var i = 0; i < step.dictationItems.length; i++) {
       if (i > 0) {

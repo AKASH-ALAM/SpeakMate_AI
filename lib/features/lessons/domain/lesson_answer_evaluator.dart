@@ -168,6 +168,30 @@ abstract final class LessonAnswerEvaluator {
     );
   }
 
+  /// Evaluates a target-sound or minimal-pair check inside a pronunciation lab.
+  static StepEvaluationResult evaluatePronunciationItem(
+    LessonPronunciationItem item,
+    int? selectedOptionIndex,
+  ) {
+    if (selectedOptionIndex == item.correctOptionIndex) {
+      return StepEvaluationResult(
+        isCorrect: true,
+        headlineEn: 'Nicely done!',
+        feedbackEn: item.feedbackOnSuccessEn,
+        feedbackBn: item.feedbackOnSuccessBn,
+      );
+    }
+
+    return StepEvaluationResult(
+      isCorrect: false,
+      headlineEn: 'Not quite — listen for the sound contrast',
+      feedbackEn:
+          'Replay the clip, focus on the target sound, and try once more.',
+      feedbackBn: item.explanationBn,
+      expectedAnswerDisplay: item.correctOptionText,
+    );
+  }
+
   static StepEvaluationResult _evaluateSingleChoice(
     LessonStep step,
     StepSubmission submission,

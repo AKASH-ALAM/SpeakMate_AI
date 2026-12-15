@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speakmate_ai/app/theme/app_spacing.dart';
 import 'package:speakmate_ai/core/widgets/sm_selection_card.dart';
+import 'package:speakmate_ai/core/widgets/sm_status_chip.dart';
 import 'package:speakmate_ai/features/lessons/application/lesson_session_notifier.dart';
 import 'package:speakmate_ai/features/lessons/domain/lesson_models.dart';
 import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
@@ -58,12 +59,65 @@ class LessonStepInteractionCard extends ConsumerWidget {
     required bool isLocked,
     required LessonSessionNotifier notifier,
   }) {
+    final theme = Theme.of(context);
+    final pronunciationItem = session.currentPronunciationItem(step);
+    if (step.hasPronunciationItems && pronunciationItem != null) {
+      final isMinimalPair =
+          pronunciationItem.kind == LessonPronunciationItemKind.minimalPair;
+      final itemLabel = isMinimalPair ? 'Minimal pair' : 'Target sound';
+      final options = pronunciationItem.options;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$itemLabel ${session.pronunciationItemIndex + 1} of '
+            '${step.pronunciationItems.length}',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            children: [
+              SmStatusChip(
+                label: 'Sound focus: ${pronunciationItem.soundFocusEn}',
+                variant: SmStatusVariant.current,
+                icon: Icons.hearing_outlined,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(pronunciationItem.promptEn, style: theme.textTheme.bodyLarge),
+          const SizedBox(height: AppSpacing.sm),
+          for (var i = 0; i < options.length; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.sm),
+            SmSelectionCard(
+              key: ValueKey<String>(
+                'option_${step.id}_${pronunciationItem.id}_$i',
+              ),
+              title: options[i],
+              isSelected: session.selectedOptionIndex == i,
+              onTap: isLocked ? null : () => notifier.selectOption(i),
+            ),
+          ],
+          if (pronunciationItem.meaningDifferenceEn != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            _MeaningDifferenceCard(
+              meaningDifferenceEn: pronunciationItem.meaningDifferenceEn!,
+              meaningDifferenceBn: pronunciationItem.meaningDifferenceBn,
+              showBangla: showBangla,
+            ),
+          ],
+        ],
+      );
+    }
+
     final detailQuestion = session.currentDetailQuestion(step);
     final options = detailQuestion?.options ?? step.options;
     if (options.isEmpty) {
       return const SizedBox.shrink();
     }
-    final theme = Theme.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,6 +389,58 @@ class LessonStepInteractionCard extends ConsumerWidget {
       takeawayCount == 0
           ? 'Review the lesson notes, then finish the lesson when you are ready.'
           : '$takeawayCount key takeaways are ready for your review.',
+    );
+  }
+}
+
+class _MeaningDifferenceCard extends StatelessWidget {
+  const _MeaningDifferenceCard({
+    required this.meaningDifferenceEn,
+    required this.meaningDifferenceBn,
+    required this.showBangla,
+  });
+
+  final String meaningDifferenceEn;
+  final String? meaningDifferenceBn;
+  final bool showBangla;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final bn = meaningDifferenceBn;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.secondaryContainer.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Meaning difference',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(meaningDifferenceEn, style: theme.textTheme.bodyMedium),
+            if (showBangla && bn != null && bn.trim().isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                bn,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.primary,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

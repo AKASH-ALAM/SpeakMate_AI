@@ -225,6 +225,11 @@ class _LessonAudioScriptCardState extends ConsumerState<LessonAudioScriptCard> {
                                     '${widget.step.dictationItems.length} '
                                     'dictation checks. Replay the clip as '
                                     'needed.'
+                              : widget.step.hasPronunciationItems
+                              ? 'Transcript hidden until you complete all '
+                                    '${widget.step.pronunciationItems.length} '
+                                    'pronunciation checks. Replay the clip as '
+                                    'needed.'
                               : 'Transcript hidden until you answer. Listen for '
                                     'the main idea first, then compare your '
                                     'answer with the script.',

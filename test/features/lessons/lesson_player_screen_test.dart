@@ -298,6 +298,88 @@ void main() {
     expect(find.text('Step 4 of 11'), findsOneWidget);
   });
 
+  testWidgets(
+    'guides the learner through target-sound and minimal-pair checks',
+    (tester) async {
+      useTallViewport(tester);
+      final container = await pumpPlayer(tester);
+      final notifier = container.read(lessonSessionProvider.notifier);
+      final pronunciation = pack.steps[4];
+
+      for (var i = 0; i < 4; i++) {
+        notifier.advanceToNextStep(pack);
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.text('Step 5 of 11'), findsOneWidget);
+      expect(find.text('Target sound 1 of 3'), findsOneWidget);
+      expect(find.text('Sound focus: /f/'), findsOneWidget);
+      expect(
+        find.text(
+          'Transcript hidden until you complete all 3 pronunciation checks. '
+          'Replay the clip as needed.',
+        ),
+        findsOneWidget,
+      );
+      final firstItem = pronunciation.pronunciationItems[0];
+      expect(find.text(firstItem.promptEn), findsOneWidget);
+
+      await tapText(tester, firstItem.correctOptionText);
+      await tapText(tester, 'Check Answer');
+      expect(find.text('Nicely done!'), findsOneWidget);
+      expect(
+        find.textContaining(
+          'Transcript hidden until you complete all 3 pronunciation',
+        ),
+        findsOneWidget,
+      );
+      await tapText(tester, 'Next Item');
+
+      final minimalPair = pronunciation.pronunciationItems[1];
+      expect(find.text('Minimal pair 2 of 3'), findsOneWidget);
+      expect(find.text('Sound focus: /f/ vs /p/'), findsOneWidget);
+      expect(find.text(minimalPair.promptEn), findsOneWidget);
+      expect(find.text('Meaning difference'), findsOneWidget);
+      expect(find.text(minimalPair.meaningDifferenceEn!), findsOneWidget);
+      expect(find.text(minimalPair.meaningDifferenceBn!), findsOneWidget);
+
+      final wrongWord =
+          minimalPair.options[(minimalPair.correctOptionIndex + 1) %
+              minimalPair.options.length];
+      await tapText(tester, wrongWord);
+      await tapText(tester, 'Check Answer');
+      expect(
+        find.text('Not quite — listen for the sound contrast'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Expected answer: ${minimalPair.correctOptionText}'),
+        findsOneWidget,
+      );
+      await tapText(tester, 'Try Again');
+      await tapText(tester, minimalPair.correctOptionText);
+      await tapText(tester, 'Check Answer');
+      expect(find.text('Nicely done!'), findsOneWidget);
+      expect(
+        find.textContaining(
+          'Transcript hidden until you complete all 3 pronunciation',
+        ),
+        findsOneWidget,
+      );
+      await tapText(tester, 'Next Item');
+
+      final lastItem = pronunciation.pronunciationItems[2];
+      expect(find.text('Target sound 3 of 3'), findsOneWidget);
+      expect(find.text(lastItem.promptEn), findsOneWidget);
+      await tapText(tester, lastItem.correctOptionText);
+      await tapText(tester, 'Check Answer');
+      expect(find.text('Nicely done!'), findsOneWidget);
+      expect(find.text('Transcript (English)'), findsOneWidget);
+      await tapText(tester, 'Next Step');
+      expect(find.text('Step 6 of 11'), findsOneWidget);
+    },
+  );
+
   testWidgets('shows the loading state until the clip is ready', (
     tester,
   ) async {
@@ -583,9 +665,66 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'renders minimal-pair pronunciation items at 320x568 with 1.8x text in dark mode',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final container = await pumpPlayer(tester, theme: AppTheme.dark());
+      final notifier = container.read(lessonSessionProvider.notifier);
+      final pronunciation = pack.steps[4];
+
+      for (var i = 0; i < 4; i++) {
+        notifier.advanceToNextStep(pack);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Target sound 1 of 3'), findsOneWidget);
+      expect(find.text('Sound focus: /f/'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      notifier.selectOption(
+        pronunciation.pronunciationItems[0].correctOptionIndex,
+      );
+      notifier.checkCurrentStep(
+        pronunciation,
+        preferences: const LearnerPreferences(onboardingCompleted: true),
+      );
+      await tester.pumpAndSettle();
+      notifier.advanceToNextPronunciationItem(pronunciation);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Minimal pair 2 of 3'), findsOneWidget);
+      expect(find.text('Meaning difference'), findsOneWidget);
+      expect(
+        find.text(pronunciation.pronunciationItems[1].promptEn),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 void submitCorrectAnswer(LessonSessionNotifier notifier, LessonStep step) {
+  if (step.hasPronunciationItems) {
+    for (var i = 0; i < step.pronunciationItems.length; i++) {
+      if (i > 0) {
+        notifier.advanceToNextPronunciationItem(step);
+      }
+      notifier.selectOption(step.pronunciationItems[i].correctOptionIndex);
+      notifier.checkCurrentStep(
+        step,
+        preferences: const LearnerPreferences(onboardingCompleted: true),
+      );
+    }
+    return;
+  }
+
   if (step.hasDictationItems) {
     for (var i = 0; i < step.dictationItems.length; i++) {
       if (i > 0) {

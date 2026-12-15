@@ -33,6 +33,7 @@ class LessonSessionState {
     this.currentStepIndex = 0,
     this.listeningQuestionIndex = 0,
     this.dictationItemIndex = 0,
+    this.pronunciationItemIndex = 0,
     this.selectedOptionIndex,
     this.textInput = '',
     this.selectedWordBankIndices = const <int>[],
@@ -49,6 +50,7 @@ class LessonSessionState {
   final int currentStepIndex;
   final int listeningQuestionIndex;
   final int dictationItemIndex;
+  final int pronunciationItemIndex;
   final int? selectedOptionIndex;
   final String textInput;
   final List<int> selectedWordBankIndices;
@@ -79,6 +81,15 @@ class LessonSessionState {
   bool hasMoreDictationItems(LessonStep step) =>
       step.hasDictationItems &&
       dictationItemIndex + 1 < step.dictationItems.length;
+
+  /// The target-sound or minimal-pair check currently being asked, or null
+  /// when the step has no pronunciation items or the index is out of range.
+  LessonPronunciationItem? currentPronunciationItem(LessonStep step) =>
+      step.pronunciationItemAt(pronunciationItemIndex);
+
+  bool hasMorePronunciationItems(LessonStep step) =>
+      step.hasPronunciationItems &&
+      pronunciationItemIndex + 1 < step.pronunciationItems.length;
 
   StepSubmission buildSubmission(
     LearnerPreferences preferences,
@@ -112,6 +123,7 @@ class LessonSessionState {
     int? currentStepIndex,
     int? listeningQuestionIndex,
     int? dictationItemIndex,
+    int? pronunciationItemIndex,
     int? selectedOptionIndex,
     bool clearSelectedOptionIndex = false,
     String? textInput,
@@ -134,6 +146,8 @@ class LessonSessionState {
       listeningQuestionIndex:
           listeningQuestionIndex ?? this.listeningQuestionIndex,
       dictationItemIndex: dictationItemIndex ?? this.dictationItemIndex,
+      pronunciationItemIndex:
+          pronunciationItemIndex ?? this.pronunciationItemIndex,
       selectedOptionIndex: clearSelectedOptionIndex
           ? null
           : (selectedOptionIndex ?? this.selectedOptionIndex),
@@ -235,6 +249,7 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
 
     final detailQuestion = state.currentDetailQuestion(step);
     final dictationItem = state.currentDictationItem(step);
+    final pronunciationItem = state.currentPronunciationItem(step);
     final evaluation = detailQuestion != null
         ? LessonAnswerEvaluator.evaluateListeningDetailQuestion(
             detailQuestion,
@@ -245,18 +260,31 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
             dictationItem,
             submission.textResponse,
           )
+        : pronunciationItem != null
+        ? LessonAnswerEvaluator.evaluatePronunciationItem(
+            pronunciationItem,
+            submission.selectedOptionIndex,
+          )
         : LessonAnswerEvaluator.evaluate(step, submission);
-    // The transcript stays hidden while more listening checks remain so detail
-    // and dictation practice is still listening practice.
+    // The transcript stays hidden while more listening or pronunciation checks
+    // remain so learners practice discriminating sounds, not reading the script.
     final finishedDetailQuestions =
         !step.hasDetailQuestions ||
         state.listeningQuestionIndex + 1 >= step.comprehensionQuestionCount;
     final finishedDictationItems =
         !step.hasDictationItems ||
         state.dictationItemIndex + 1 >= step.dictationItems.length;
+    final finishedPronunciationItems =
+        !step.hasPronunciationItems ||
+        state.pronunciationItemIndex + 1 >= step.pronunciationItems.length;
+    final hasHiddenTranscriptFlow =
+        step.stepType.isListeningComprehension ||
+        step.hideTranscriptUntilAnswered;
     final revealsTranscript =
-        !step.stepType.isListeningComprehension ||
-        (finishedDetailQuestions && finishedDictationItems);
+        !hasHiddenTranscriptFlow ||
+        (finishedDetailQuestions &&
+            finishedDictationItems &&
+            finishedPronunciationItems);
     final updatedRecords = Map<String, StepAttemptRecord>.from(
       state.stepRecords,
     );
@@ -322,6 +350,20 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
     );
   }
 
+  /// Moves to the next target-sound or minimal-pair check without leaving
+  /// the pronunciation lab.
+  void advanceToNextPronunciationItem(LessonStep step) {
+    if (!state.hasMorePronunciationItems(step) ||
+        state.latestEvaluation?.isCorrect != true) {
+      return;
+    }
+    state = state.copyWith(
+      pronunciationItemIndex: state.pronunciationItemIndex + 1,
+      clearSelectedOptionIndex: true,
+      clearLatestEvaluation: true,
+    );
+  }
+
   void retryCurrentStep() {
     state = state.copyWith(clearLatestEvaluation: true);
   }
@@ -357,6 +399,7 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
         isLessonCompleted: true,
         listeningQuestionIndex: 0,
         dictationItemIndex: 0,
+        pronunciationItemIndex: 0,
         clearLatestEvaluation: true,
       );
       return;
@@ -366,6 +409,7 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
       currentStepIndex: safeIndex + 1,
       listeningQuestionIndex: 0,
       dictationItemIndex: 0,
+      pronunciationItemIndex: 0,
       stepRecords: Map<String, StepAttemptRecord>.unmodifiable(updatedRecords),
       clearSelectedOptionIndex: true,
       textInput: '',
@@ -385,6 +429,7 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
       currentStepIndex: state.currentStepIndex - 1,
       listeningQuestionIndex: 0,
       dictationItemIndex: 0,
+      pronunciationItemIndex: 0,
       clearSelectedOptionIndex: true,
       textInput: '',
       selectedWordBankIndices: const <int>[],

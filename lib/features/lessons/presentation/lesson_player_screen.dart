@@ -265,6 +265,7 @@ class _LessonActionBar extends ConsumerWidget {
         step.interactionType == ExerciseInteractionType.summaryReview;
     final hasMoreQuestions = session.hasMoreComprehensionQuestions(step);
     final hasMoreDictationItems = session.hasMoreDictationItems(step);
+    final hasMorePronunciationItems = session.hasMorePronunciationItems(step);
     final submission = session.buildSubmission(preferences, step);
     final canSubmit = LessonAnswerEvaluator.canSubmit(step, submission);
 
@@ -310,7 +311,7 @@ class _LessonActionBar extends ConsumerWidget {
       primary = SmPrimaryButton(
         label: hasMoreQuestions
             ? 'Next Question'
-            : hasMoreDictationItems
+            : hasMoreDictationItems || hasMorePronunciationItems
             ? 'Next Item'
             : 'Next Step',
         icon: Icons.arrow_forward,
@@ -318,6 +319,8 @@ class _LessonActionBar extends ConsumerWidget {
             ? () => notifier.advanceToNextListeningQuestion(step)
             : hasMoreDictationItems
             ? () => notifier.advanceToNextDictationItem(step)
+            : hasMorePronunciationItems
+            ? () => notifier.advanceToNextPronunciationItem(step)
             : () => notifier.advanceToNextStep(pack),
       );
     } else {

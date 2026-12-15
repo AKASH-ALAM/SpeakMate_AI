@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "a1_w1_d1",
-  "version": 3,
+  "version": 4,
   "level": "a1",
   "unitId": "a1_week_1",
   "weekNumber": 1,
@@ -503,20 +503,16 @@
       "stepType": "pronunciation_lab",
       "interactionType": "single_choice",
       "skill": "pronunciation",
-      "subskill": "consonant_contrast_f_vs_p",
+      "subskill": "minimal_pair_and_f_target_sound",
       "targetMinutes": 2,
       "difficulty": 1,
-      "titleEn": "Pronunciation Lab: Clear /f/ Sound",
-      "promptEn": "To make 'fine' clearly different from 'pine' so listeners understand you immediately, how do you form the /f/ sound?",
-      "explanationBn": "'fine' ও 'pine'-এর অর্থ আলাদা রাখতে এবং শ্রোতার কাছে স্পষ্ট শোনাতে /f/ ধ্বনিটি কীভাবে উচ্চারণ করবেন?",
+      "titleEn": "Pronunciation Lab: /f/ vs /p/ Minimal Pair",
+      "promptEn": "Listen to the clip, check how /f/ is formed, tell 'fine' from 'pine', and find another /f/ word. Focus on clear contrast—not a perfect accent.",
+      "explanationBn": "অডিওটি শুনে /f/ ধ্বনির গঠন যাচাই করুন, 'fine' ও 'pine'-এর পার্থক্য বুঝুন এবং /f/ দিয়ে শুরু হওয়া আরেকটি শব্দ খুঁজুন। স্পষ্ট উচ্চারণই মূল লক্ষ্য—কোনো নির্দিষ্ট এক্সেন্ট একমাত্র সঠিক নয়।",
       "audioAssetId": "aud_a1_w1_d1_vocab_fine",
-      "hideTranscriptUntilAnswered": false,
-      "options": [
-        "Rest your top front teeth gently on your lower lip and let air flow softly.",
-        "Press both lips tightly together and pop air out like /p/.",
-        "Touch the tip of your tongue behind your upper teeth."
-      ],
-      "correctOptionIndex": 0,
+      "hideTranscriptUntilAnswered": true,
+      "options": [],
+      "correctOptionIndex": null,
       "canonicalAnswer": null,
       "acceptedVariants": [],
       "wordBank": [],
@@ -525,13 +521,61 @@
       "roleplayScenario": null,
       "nonRecordingFallback": null,
       "keyTakeaways": [],
-      "feedbackOnSuccessEn": "Spot on! A gentle top-teeth-to-lower-lip contact makes /f/ crystal clear without forcing any accent.",
-      "feedbackOnSuccessBn": "একদম সঠিক! উপরের দাঁত হালকাভাবে নিচের ঠোঁটে লাগিয়ে বাতাস ছাড়লে /f/ খুব পরিষ্কার শোনায়।",
+      "feedbackOnSuccessEn": "Great sound work! You noticed and explained a clear /f/ contrast without chasing a perfect accent.",
+      "feedbackOnSuccessBn": "দুর্দান্ত শব্দ-অনুশীলন! এক্সেন্ট নিখুঁত করার চেয়ে স্পষ্ট পার্থক্য বোঝা ও বোঝানোই এখানে মূল লক্ষ্য।",
       "targetVocabIds": [
         "vocab_im_fine_thanks"
       ],
       "reviewEligible": true,
-      "examEligible": true
+      "examEligible": true,
+      "pronunciationItems": [
+        {
+          "id": "a1_w1_d1_s05_p1",
+          "kind": "target_sound",
+          "soundFocusEn": "/f/",
+          "promptEn": "To make 'fine' clearly different from 'pine', how do you form the /f/ sound?",
+          "options": [
+            "Rest your top front teeth gently on your lower lip and let air flow softly.",
+            "Press both lips tightly together and pop air out like /p/.",
+            "Touch the tip of your tongue behind your upper teeth."
+          ],
+          "correctOptionIndex": 0,
+          "feedbackOnSuccessEn": "Spot on! Light contact between your top teeth and lower lip lets air flow softly for a clear /f/ sound.",
+          "feedbackOnSuccessBn": "ফাটাফাট! উপরের দাঁত ও নিচের ঠোঁটের হালকা স্পর্শে বাতাস ছাড়লে /f/ পরিষ্কার শোনায়।",
+          "explanationBn": "উপরের দাঁত হালকাভাবে নিচের ঠোঁটে রেখে বাতাস ছাড়লে /f/ স্পষ্ট শোনায়; ঠোঁট দুটো একসাথে চেপে ছাড়লে /p/ শোনায়।"
+        },
+        {
+          "id": "a1_w1_d1_s05_p2",
+          "kind": "minimal_pair",
+          "soundFocusEn": "/f/ vs /p/",
+          "promptEn": "Listen to the clip again. Which word does the speaker use: 'fine' or 'pine'?",
+          "options": [
+            "fine",
+            "pine"
+          ],
+          "correctOptionIndex": 0,
+          "meaningDifferenceEn": "fine = good, well, or okay; pine = an evergreen tree.",
+          "meaningDifferenceBn": "fine মানে ভালো বা ঠিক আছে; pine মানে পাইন গাছ — উচ্চারণে ছোট পার্থক্য হলেও অর্থ সম্পূর্ণ আলাদা।",
+          "feedbackOnSuccessEn": "Exactly! The speaker says 'fine' with a clear /f/ sound: top teeth lightly on the lower lip.",
+          "feedbackOnSuccessBn": "ঠিক ধরেছেন! স্পিকার 'fine' বলেছেন — উপরের দাঁত হালকাভাবে নিচের ঠোঁটে রেখে /f/ ধ্বনি তৈরি হয়েছে।",
+          "explanationBn": "অডিওতে 'I'm fine, thank you' শোনা যায়। /f/ ধ্বনি হালকা ও নিঃশ্বাসযোগ্য; /p/ ধ্বনি দুঠোঁট একসাথে চেপে ছাড়া হয়।"
+        },
+        {
+          "id": "a1_w1_d1_s05_p3",
+          "kind": "target_sound",
+          "soundFocusEn": "/f/",
+          "promptEn": "Which word starts with the same /f/ sound as 'fine'?",
+          "options": [
+            "five",
+            "pine",
+            "vine"
+          ],
+          "correctOptionIndex": 0,
+          "feedbackOnSuccessEn": "Right! 'Five' begins with /f/, matching 'fine'. Notice that /p/ uses both lips and /v/ adds voice.",
+          "feedbackOnSuccessBn": "ঠিক! 'five' শব্দের শুরুতে 'fine'-এর মতোই /f/ ধ্বনি আছে। খেয়াল করুন—/p/ দুঠোঁটে তৈরি হয়, আর /v/-তে কণ্ঠও যুক্ত হয়।",
+          "explanationBn": "'five' ও 'fine' দুটোই /f/ দিয়ে শুরু হয়; 'pine' শুরু হয় /p/ দিয়ে এবং 'vine' শুরু হয় /v/ দিয়ে।"
+        }
+      ]
     },
     {
       "id": "a1_w1_d1_s06",

@@ -146,6 +146,27 @@ enum LessonDictationItemKind {
   }
 }
 
+enum LessonPronunciationItemKind {
+  targetSound('target_sound'),
+  minimalPair('minimal_pair');
+
+  const LessonPronunciationItemKind(this.wireName);
+
+  final String wireName;
+
+  static LessonPronunciationItemKind parse(Object? raw, String fieldPath) {
+    final value = _requireString(raw, fieldPath);
+    for (final item in LessonPronunciationItemKind.values) {
+      if (item.wireName == value) {
+        return item;
+      }
+    }
+    throw LessonFormatException(
+      'Unknown LessonPronunciationItemKind "$value" at $fieldPath.',
+    );
+  }
+}
+
 enum ReviewDecision {
   pending('pending'),
   approved('approved'),
@@ -935,6 +956,130 @@ class LessonDictationItem {
   };
 }
 
+/// A single target-sound or minimal-pair check inside a pronunciation lab.
+/// Minimal-pair items must supply both meaning differences so learners see
+/// why the sound contrast changes the word's meaning.
+@immutable
+class LessonPronunciationItem {
+  const LessonPronunciationItem({
+    required this.id,
+    required this.kind,
+    required this.soundFocusEn,
+    required this.promptEn,
+    required this.options,
+    required this.correctOptionIndex,
+    this.meaningDifferenceEn,
+    this.meaningDifferenceBn,
+    required this.feedbackOnSuccessEn,
+    required this.feedbackOnSuccessBn,
+    required this.explanationBn,
+  });
+
+  factory LessonPronunciationItem.fromJson(
+    Map<String, Object?> json, {
+    required String path,
+  }) {
+    return LessonPronunciationItem(
+      id: _requireString(json['id'], '$path.id'),
+      kind: LessonPronunciationItemKind.parse(json['kind'], '$path.kind'),
+      soundFocusEn: _requireString(json['soundFocusEn'], '$path.soundFocusEn'),
+      promptEn: _requireString(json['promptEn'], '$path.promptEn'),
+      options: List<String>.unmodifiable(
+        _requireStringList(json['options'], '$path.options'),
+      ),
+      correctOptionIndex: _requireInt(
+        json['correctOptionIndex'],
+        '$path.correctOptionIndex',
+      ),
+      meaningDifferenceEn: _optionalString(
+        json['meaningDifferenceEn'],
+        '$path.meaningDifferenceEn',
+      ),
+      meaningDifferenceBn: _optionalString(
+        json['meaningDifferenceBn'],
+        '$path.meaningDifferenceBn',
+      ),
+      feedbackOnSuccessEn: _requireString(
+        json['feedbackOnSuccessEn'],
+        '$path.feedbackOnSuccessEn',
+      ),
+      feedbackOnSuccessBn: _requireString(
+        json['feedbackOnSuccessBn'],
+        '$path.feedbackOnSuccessBn',
+      ),
+      explanationBn: _requireString(
+        json['explanationBn'],
+        '$path.explanationBn',
+      ),
+    );
+  }
+
+  final String id;
+  final LessonPronunciationItemKind kind;
+  final String soundFocusEn;
+  final String promptEn;
+  final List<String> options;
+  final int correctOptionIndex;
+  final String? meaningDifferenceEn;
+  final String? meaningDifferenceBn;
+  final String feedbackOnSuccessEn;
+  final String feedbackOnSuccessBn;
+  final String explanationBn;
+
+  String get correctOptionText =>
+      correctOptionIndex >= 0 && correctOptionIndex < options.length
+      ? options[correctOptionIndex]
+      : '';
+
+  LessonPronunciationItem copyWith({
+    String? id,
+    LessonPronunciationItemKind? kind,
+    String? soundFocusEn,
+    String? promptEn,
+    List<String>? options,
+    int? correctOptionIndex,
+    String? meaningDifferenceEn,
+    bool clearMeaningDifferenceEn = false,
+    String? meaningDifferenceBn,
+    bool clearMeaningDifferenceBn = false,
+    String? feedbackOnSuccessEn,
+    String? feedbackOnSuccessBn,
+    String? explanationBn,
+  }) {
+    return LessonPronunciationItem(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      soundFocusEn: soundFocusEn ?? this.soundFocusEn,
+      promptEn: promptEn ?? this.promptEn,
+      options: options ?? this.options,
+      correctOptionIndex: correctOptionIndex ?? this.correctOptionIndex,
+      meaningDifferenceEn: clearMeaningDifferenceEn
+          ? null
+          : (meaningDifferenceEn ?? this.meaningDifferenceEn),
+      meaningDifferenceBn: clearMeaningDifferenceBn
+          ? null
+          : (meaningDifferenceBn ?? this.meaningDifferenceBn),
+      feedbackOnSuccessEn: feedbackOnSuccessEn ?? this.feedbackOnSuccessEn,
+      feedbackOnSuccessBn: feedbackOnSuccessBn ?? this.feedbackOnSuccessBn,
+      explanationBn: explanationBn ?? this.explanationBn,
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'kind': kind.wireName,
+    'soundFocusEn': soundFocusEn,
+    'promptEn': promptEn,
+    'options': options,
+    'correctOptionIndex': correctOptionIndex,
+    'meaningDifferenceEn': meaningDifferenceEn,
+    'meaningDifferenceBn': meaningDifferenceBn,
+    'feedbackOnSuccessEn': feedbackOnSuccessEn,
+    'feedbackOnSuccessBn': feedbackOnSuccessBn,
+    'explanationBn': explanationBn,
+  };
+}
+
 @immutable
 class LessonStep {
   const LessonStep({
@@ -955,6 +1100,7 @@ class LessonStep {
     this.correctOptionIndex,
     this.detailQuestions = const <LessonListeningQuestion>[],
     this.dictationItems = const <LessonDictationItem>[],
+    this.pronunciationItems = const <LessonPronunciationItem>[],
     this.canonicalAnswer,
     this.acceptedVariants = const <String>[],
     this.wordBank = const <String>[],
@@ -996,6 +1142,16 @@ class LessonStep {
           path: '$path.dictationItems[$i]',
         ),
     ];
+    final rawPronunciationItems = json['pronunciationItems'] == null
+        ? const <Object?>[]
+        : _requireList(json['pronunciationItems'], '$path.pronunciationItems');
+    final parsedPronunciationItems = <LessonPronunciationItem>[
+      for (var i = 0; i < rawPronunciationItems.length; i++)
+        LessonPronunciationItem.fromJson(
+          _requireMap(rawPronunciationItems[i], '$path.pronunciationItems[$i]'),
+          path: '$path.pronunciationItems[$i]',
+        ),
+    ];
 
     return LessonStep(
       id: _requireString(json['id'], '$path.id'),
@@ -1033,6 +1189,9 @@ class LessonStep {
       ),
       dictationItems: List<LessonDictationItem>.unmodifiable(
         parsedDictationItems,
+      ),
+      pronunciationItems: List<LessonPronunciationItem>.unmodifiable(
+        parsedPronunciationItems,
       ),
       canonicalAnswer: _optionalString(
         json['canonicalAnswer'],
@@ -1107,6 +1266,7 @@ class LessonStep {
   final int? correctOptionIndex;
   final List<LessonListeningQuestion> detailQuestions;
   final List<LessonDictationItem> dictationItems;
+  final List<LessonPronunciationItem> pronunciationItems;
   final String? canonicalAnswer;
   final List<String> acceptedVariants;
   final List<String> wordBank;
@@ -1124,6 +1284,8 @@ class LessonStep {
   bool get hasDetailQuestions => detailQuestions.isNotEmpty;
 
   bool get hasDictationItems => dictationItems.isNotEmpty;
+
+  bool get hasPronunciationItems => pronunciationItems.isNotEmpty;
 
   /// The main-idea question plus any detail questions. Always at least 1.
   int get comprehensionQuestionCount => 1 + detailQuestions.length;
@@ -1146,6 +1308,15 @@ class LessonStep {
     return dictationItems[itemIndex];
   }
 
+  /// Returns the pronunciation check for a 0-based item index, or null when
+  /// out of range.
+  LessonPronunciationItem? pronunciationItemAt(int itemIndex) {
+    if (itemIndex < 0 || itemIndex >= pronunciationItems.length) {
+      return null;
+    }
+    return pronunciationItems[itemIndex];
+  }
+
   LessonStep copyWith({
     String? id,
     int? stepOrder,
@@ -1166,6 +1337,7 @@ class LessonStep {
     bool clearCorrectOptionIndex = false,
     List<LessonListeningQuestion>? detailQuestions,
     List<LessonDictationItem>? dictationItems,
+    List<LessonPronunciationItem>? pronunciationItems,
     String? canonicalAnswer,
     bool clearCanonicalAnswer = false,
     List<String>? acceptedVariants,
@@ -1207,6 +1379,7 @@ class LessonStep {
           : (correctOptionIndex ?? this.correctOptionIndex),
       detailQuestions: detailQuestions ?? this.detailQuestions,
       dictationItems: dictationItems ?? this.dictationItems,
+      pronunciationItems: pronunciationItems ?? this.pronunciationItems,
       canonicalAnswer: clearCanonicalAnswer
           ? null
           : (canonicalAnswer ?? this.canonicalAnswer),
@@ -1251,6 +1424,9 @@ class LessonStep {
       for (final question in detailQuestions) question.toJson(),
     ],
     'dictationItems': [for (final item in dictationItems) item.toJson()],
+    'pronunciationItems': [
+      for (final item in pronunciationItems) item.toJson(),
+    ],
     'canonicalAnswer': canonicalAnswer,
     'acceptedVariants': acceptedVariants,
     'wordBank': wordBank,
