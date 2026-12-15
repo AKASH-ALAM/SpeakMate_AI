@@ -410,6 +410,61 @@ abstract final class LessonSchemaValidator {
         }
       }
 
+      // Detail questions follow the main-idea check on a listening step.
+      if (step.detailQuestions.isNotEmpty) {
+        if (!step.stepType.isListeningComprehension ||
+            step.interactionType != ExerciseInteractionType.singleChoice ||
+            step.audioAssetId == null ||
+            step.audioAssetId!.trim().isEmpty) {
+          addIssue(
+            'detail_questions_require_listening_choice',
+            '$path.detailQuestions',
+            'Detail questions require a single-choice listening step with an audio asset.',
+          );
+        }
+
+        final detailQuestionIds = <String>{};
+        for (var d = 0; d < step.detailQuestions.length; d++) {
+          final question = step.detailQuestions[d];
+          final questionPath = '$path.detailQuestions[$d]';
+          final normalizedQuestionId = question.id.trim();
+          if (normalizedQuestionId.isEmpty) {
+            addIssue(
+              'empty_required_field',
+              '$questionPath.id',
+              'Detail question ID must not be empty.',
+            );
+          } else if (!detailQuestionIds.add(normalizedQuestionId)) {
+            addIssue(
+              'duplicate_detail_question_id',
+              '$questionPath.id',
+              'Duplicate detail question ID "$normalizedQuestionId".',
+            );
+          }
+          requireNonEmpty(question.promptEn, '$questionPath.promptEn');
+          requireNonEmpty(
+            question.feedbackOnSuccessEn,
+            '$questionPath.feedbackOnSuccessEn',
+          );
+          requireNonEmpty(
+            question.feedbackOnSuccessBn,
+            '$questionPath.feedbackOnSuccessBn',
+          );
+          requireNonEmpty(
+            question.explanationBn,
+            '$questionPath.explanationBn',
+          );
+          _validateOptions(
+            options: question.options,
+            correctIndex: question.correctOptionIndex,
+            minCount: 2,
+            maxCount: 4,
+            fieldPath: questionPath,
+            addIssue: addIssue,
+          );
+        }
+      }
+
       // Interaction type rules
       switch (step.interactionType) {
         case ExerciseInteractionType.singleChoice:

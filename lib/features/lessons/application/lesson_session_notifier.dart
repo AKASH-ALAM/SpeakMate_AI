@@ -31,6 +31,7 @@ class LessonSessionState {
     this.lessonId = kStarterLessonId,
     this.requestedPreviewNodeId,
     this.currentStepIndex = 0,
+    this.listeningQuestionIndex = 0,
     this.selectedOptionIndex,
     this.textInput = '',
     this.selectedWordBankIndices = const <int>[],
@@ -45,6 +46,7 @@ class LessonSessionState {
   final String lessonId;
   final String? requestedPreviewNodeId;
   final int currentStepIndex;
+  final int listeningQuestionIndex;
   final int? selectedOptionIndex;
   final String textInput;
   final List<int> selectedWordBankIndices;
@@ -57,6 +59,15 @@ class LessonSessionState {
 
   bool effectiveNonRecordingMode(LearnerPreferences preferences) =>
       nonRecordingOverride ?? preferences.preferNonRecordingMode;
+
+  /// The detail question currently being asked, or null while the main-idea
+  /// question is active.
+  LessonListeningQuestion? currentDetailQuestion(LessonStep step) =>
+      step.detailQuestionAt(listeningQuestionIndex);
+
+  bool hasMoreComprehensionQuestions(LessonStep step) =>
+      step.hasDetailQuestions &&
+      listeningQuestionIndex + 1 < step.comprehensionQuestionCount;
 
   StepSubmission buildSubmission(
     LearnerPreferences preferences,
@@ -88,6 +99,7 @@ class LessonSessionState {
     String? requestedPreviewNodeId,
     bool clearRequestedPreviewNodeId = false,
     int? currentStepIndex,
+    int? listeningQuestionIndex,
     int? selectedOptionIndex,
     bool clearSelectedOptionIndex = false,
     String? textInput,
@@ -107,6 +119,8 @@ class LessonSessionState {
           ? null
           : (requestedPreviewNodeId ?? this.requestedPreviewNodeId),
       currentStepIndex: currentStepIndex ?? this.currentStepIndex,
+      listeningQuestionIndex:
+          listeningQuestionIndex ?? this.listeningQuestionIndex,
       selectedOptionIndex: clearSelectedOptionIndex
           ? null
           : (selectedOptionIndex ?? this.selectedOptionIndex),
@@ -206,7 +220,19 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
       return;
     }
 
-    final evaluation = LessonAnswerEvaluator.evaluate(step, submission);
+    final detailQuestion = state.currentDetailQuestion(step);
+    final evaluation = detailQuestion == null
+        ? LessonAnswerEvaluator.evaluate(step, submission)
+        : LessonAnswerEvaluator.evaluateListeningDetailQuestion(
+            detailQuestion,
+            submission.selectedOptionIndex,
+          );
+    // The transcript stays hidden while more comprehension questions remain so
+    // detail practice is still listening practice.
+    final revealsTranscript =
+        !step.stepType.isListeningComprehension ||
+        !step.hasDetailQuestions ||
+        state.listeningQuestionIndex + 1 >= step.comprehensionQuestionCount;
     final updatedRecords = Map<String, StepAttemptRecord>.from(
       state.stepRecords,
     );
@@ -228,7 +254,10 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
         stepId: existing.stepId,
         stepTitleEn: existing.stepTitleEn,
         skill: existing.skill,
-        correctOnFirstAttempt: existing.correctOnFirstAttempt,
+        // A miss on any comprehension question flags the step for review even
+        // if the learner answered the main question right the first time.
+        correctOnFirstAttempt:
+            existing.correctOnFirstAttempt && evaluation.isCorrect,
         attemptsCount: existing.attemptsCount + 1,
         completedViaNonRecording:
             step.stepType.isSpeakingActivity &&
@@ -238,8 +267,21 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
 
     state = state.copyWith(
       latestEvaluation: evaluation,
-      transcriptRevealed: true,
+      transcriptRevealed: state.transcriptRevealed || revealsTranscript,
       stepRecords: Map<String, StepAttemptRecord>.unmodifiable(updatedRecords),
+    );
+  }
+
+  /// Moves to the next detail question without leaving the current step.
+  void advanceToNextListeningQuestion(LessonStep step) {
+    if (!state.hasMoreComprehensionQuestions(step) ||
+        state.latestEvaluation?.isCorrect != true) {
+      return;
+    }
+    state = state.copyWith(
+      listeningQuestionIndex: state.listeningQuestionIndex + 1,
+      clearSelectedOptionIndex: true,
+      clearLatestEvaluation: true,
     );
   }
 
@@ -276,6 +318,7 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
           updatedRecords,
         ),
         isLessonCompleted: true,
+        listeningQuestionIndex: 0,
         clearLatestEvaluation: true,
       );
       return;
@@ -283,6 +326,7 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
 
     state = state.copyWith(
       currentStepIndex: safeIndex + 1,
+      listeningQuestionIndex: 0,
       stepRecords: Map<String, StepAttemptRecord>.unmodifiable(updatedRecords),
       clearSelectedOptionIndex: true,
       textInput: '',
@@ -300,6 +344,7 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
     }
     state = state.copyWith(
       currentStepIndex: state.currentStepIndex - 1,
+      listeningQuestionIndex: 0,
       clearSelectedOptionIndex: true,
       textInput: '',
       selectedWordBankIndices: const <int>[],

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "a1_w1_d1",
-  "version": 1,
+  "version": 2,
   "level": "a1",
   "unitId": "a1_week_1",
   "weekNumber": 1,
@@ -342,12 +342,12 @@
       "stepType": "listen_for_meaning",
       "interactionType": "single_choice",
       "skill": "listening",
-      "subskill": "listening_for_gist",
+      "subskill": "listening_for_gist_and_details",
       "targetMinutes": 2,
       "difficulty": 1,
       "titleEn": "Listen for Meaning",
-      "promptEn": "Listen to Rafi and Nadia once without the transcript. When and why are they greeting each other?",
-      "explanationBn": "প্রথমে ট্রান্সক্রিপ্ট না দেখে অডিওটি শুনুন এবং রাফি ও নাদিয়া কখন ও কোথায় দেখা করছে তা বুঝে উত্তর দিন।",
+      "promptEn": "Listen to Rafi and Nadia once without the transcript. Answer the main-idea question, then two detail questions.",
+      "explanationBn": "প্রথমে ট্রান্সক্রিপ্ট না দেখে অডিওটি শুনুন। প্রথমে মূল ভাব বোঝার প্রশ্ন, এরপর দুটি নির্দিষ্ট তথ্যভিত্তিক প্রশ্নের উত্তর দিন।",
       "audioAssetId": "aud_a1_w1_d1_dialogue_main",
       "hideTranscriptUntilAnswered": true,
       "options": [
@@ -372,7 +372,37 @@
         "vocab_nice_to_meet_you"
       ],
       "reviewEligible": true,
-      "examEligible": true
+      "examEligible": true,
+      "detailQuestions": [
+        {
+          "id": "a1_w1_d1_s02_q_time",
+          "promptEn": "What time of day do Rafi and Nadia meet?",
+          "options": [
+            "In the morning",
+            "In the afternoon",
+            "In the evening",
+            "Late at night"
+          ],
+          "correctOptionIndex": 0,
+          "feedbackOnSuccessEn": "Exactly — both speakers open with 'Good morning', so they meet in the morning.",
+          "feedbackOnSuccessBn": "ঠিক ধরেছেন — দুজনেই কথার শুরুতে 'Good morning' বলেছে, তাই দেখা হচ্ছে সকালে।",
+          "explanationBn": "কথার একদম শুরুতে 'Good morning' শুনে সময়টা আবার যাচাই করুন।"
+        },
+        {
+          "id": "a1_w1_d1_s02_q_place",
+          "promptEn": "Where does Nadia expect to see Rafi again?",
+          "options": [
+            "In the workshop",
+            "At a café",
+            "At the train station",
+            "At the library"
+          ],
+          "correctOptionIndex": 0,
+          "feedbackOnSuccessEn": "Right — Nadia's last line is 'See you in the workshop!'",
+          "feedbackOnSuccessBn": "ঠিক — নাদিয়ার শেষ বাক্য ছিল 'See you in the workshop!'",
+          "explanationBn": "নাদিয়ার শেষ কথাটি মন দিয়ে শুনুন। তিনি বলেছেন কোথায় আবার দেখা হবে?"
+        }
+      ]
     },
     {
       "id": "a1_w1_d1_s03",

@@ -147,6 +147,30 @@ void main() {
       expect(wrong.feedbackBn, isNotEmpty);
     });
 
+    test('detail questions check the chosen detail option', () {
+      final listening = stepOf(LessonStepType.listenForMeaning);
+      expect(listening.detailQuestions, hasLength(2));
+      final question = listening.detailQuestions.first;
+
+      final correct = LessonAnswerEvaluator.evaluateListeningDetailQuestion(
+        question,
+        question.correctOptionIndex,
+      );
+      expect(correct.isCorrect, isTrue);
+      expect(correct.feedbackEn, contains('Good morning'));
+      expect(correct.expectedAnswerDisplay, isNull);
+
+      final wrongOptionIndex =
+          (question.correctOptionIndex + 1) % question.options.length;
+      final wrong = LessonAnswerEvaluator.evaluateListeningDetailQuestion(
+        question,
+        wrongOptionIndex,
+      );
+      expect(wrong.isCorrect, isFalse);
+      expect(wrong.expectedAnswerDisplay, question.correctOptionText);
+      expect(wrong.feedbackBn, question.explanationBn);
+    });
+
     test(
       'dictation accepts case, spacing, and terminal punctuation variants',
       () {
@@ -298,6 +322,86 @@ void main() {
       expect(state.reviewRecommendedRecords.single.stepId, warmUp.id);
     });
 
+    test(
+      'walks main-idea and detail questions before revealing the transcript',
+      () {
+        final listening = stepOf(LessonStepType.listenForMeaning);
+        notifier.advanceToNextStep(pack);
+        expect(state.currentStepIndex, 1);
+        expect(state.listeningQuestionIndex, 0);
+        expect(state.hasMoreComprehensionQuestions(listening), isTrue);
+        expect(state.transcriptRevealed, isFalse);
+
+        notifier.selectOption(listening.correctOptionIndex!);
+        notifier.checkCurrentStep(listening, preferences: preferences);
+        expect(state.latestEvaluation?.isCorrect, isTrue);
+        expect(state.transcriptRevealed, isFalse);
+        expect(state.currentDetailQuestion(listening), isNull);
+
+        notifier.advanceToNextListeningQuestion(listening);
+        expect(state.listeningQuestionIndex, 1);
+        expect(state.selectedOptionIndex, isNull);
+        expect(state.latestEvaluation, isNull);
+        expect(
+          state.currentDetailQuestion(listening)?.id,
+          listening.detailQuestions[0].id,
+        );
+        expect(state.hasMoreComprehensionQuestions(listening), isTrue);
+
+        final firstDetail = listening.detailQuestions[0];
+        notifier.selectOption(firstDetail.correctOptionIndex);
+        notifier.checkCurrentStep(listening, preferences: preferences);
+        expect(state.latestEvaluation?.isCorrect, isTrue);
+        expect(state.transcriptRevealed, isFalse);
+
+        notifier.advanceToNextListeningQuestion(listening);
+        expect(state.listeningQuestionIndex, 2);
+        expect(state.hasMoreComprehensionQuestions(listening), isFalse);
+
+        final secondDetail = listening.detailQuestions[1];
+        notifier.selectOption(secondDetail.correctOptionIndex);
+        notifier.checkCurrentStep(listening, preferences: preferences);
+        expect(state.latestEvaluation?.isCorrect, isTrue);
+        expect(state.transcriptRevealed, isTrue);
+        expect(state.stepRecords[listening.id]!.correctOnFirstAttempt, isTrue);
+        expect(state.stepRecords[listening.id]!.attemptsCount, 3);
+
+        notifier.advanceToNextStep(pack);
+        expect(state.currentStepIndex, 2);
+        expect(state.listeningQuestionIndex, 0);
+        expect(state.transcriptRevealed, isFalse);
+      },
+    );
+
+    test(
+      'a detail-question miss flags the whole listening step for review',
+      () {
+        final listening = stepOf(LessonStepType.listenForMeaning);
+        notifier.advanceToNextStep(pack);
+        notifier.selectOption(listening.correctOptionIndex!);
+        notifier.checkCurrentStep(listening, preferences: preferences);
+        notifier.advanceToNextListeningQuestion(listening);
+
+        final firstDetail = listening.detailQuestions[0];
+        final wrongIndex =
+            (firstDetail.correctOptionIndex + 1) % firstDetail.options.length;
+        notifier.selectOption(wrongIndex);
+        notifier.checkCurrentStep(listening, preferences: preferences);
+
+        final record = state.stepRecords[listening.id]!;
+        expect(record.correctOnFirstAttempt, isFalse);
+        expect(record.attemptsCount, 2);
+        expect(
+          state.reviewRecommendedRecords.map((item) => item.stepId),
+          contains(listening.id),
+        );
+
+        // A wrong detail answer must not advance to the next detail question.
+        notifier.advanceToNextListeningQuestion(listening);
+        expect(state.listeningQuestionIndex, 1);
+      },
+    );
+
     test('non-recording fallback is used and the override resets per step', () {
       for (var i = 0; i < 5; i++) {
         notifier.advanceToNextStep(pack);
@@ -406,4 +510,12 @@ void _submitCorrectAnswer(LessonSessionNotifier notifier, LessonStep step) {
     step,
     preferences: const LearnerPreferences(onboardingCompleted: true),
   );
+  for (final detailQuestion in step.detailQuestions) {
+    notifier.advanceToNextListeningQuestion(step);
+    notifier.selectOption(detailQuestion.correctOptionIndex);
+    notifier.checkCurrentStep(
+      step,
+      preferences: const LearnerPreferences(onboardingCompleted: true),
+    );
+  }
 }

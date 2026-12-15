@@ -263,6 +263,7 @@ class _LessonActionBar extends ConsumerWidget {
     final hasPrevious = session.currentStepIndex > 0;
     final isSummaryStep =
         step.interactionType == ExerciseInteractionType.summaryReview;
+    final hasMoreQuestions = session.hasMoreComprehensionQuestions(step);
     final submission = session.buildSubmission(preferences, step);
     final canSubmit = LessonAnswerEvaluator.canSubmit(step, submission);
 
@@ -306,9 +307,11 @@ class _LessonActionBar extends ConsumerWidget {
             )
           : null;
       primary = SmPrimaryButton(
-        label: 'Next Step',
+        label: hasMoreQuestions ? 'Next Question' : 'Next Step',
         icon: Icons.arrow_forward,
-        onPressed: () => notifier.advanceToNextStep(pack),
+        onPressed: hasMoreQuestions
+            ? () => notifier.advanceToNextListeningQuestion(step)
+            : () => notifier.advanceToNextStep(pack),
       );
     } else {
       secondary = SmSecondaryButton(

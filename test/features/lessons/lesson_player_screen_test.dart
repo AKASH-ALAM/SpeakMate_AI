@@ -168,6 +168,69 @@ void main() {
     expect(service.seeks.last.inMilliseconds, greaterThan(5000));
   });
 
+  testWidgets('guides the learner through main-idea and detail questions', (
+    tester,
+  ) async {
+    useTallViewport(tester);
+    final container = await pumpPlayer(tester);
+    final notifier = container.read(lessonSessionProvider.notifier);
+    final listening = pack.steps[1];
+
+    notifier.advanceToNextStep(pack);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Question 1 of 3 • Main idea'), findsOneWidget);
+
+    await tapText(tester, listening.options[listening.correctOptionIndex!]);
+    await tapText(tester, 'Check Answer');
+    expect(find.text('Nicely done!'), findsOneWidget);
+    expect(
+      find.text(
+        'Transcript hidden until you answer all 3 listening questions. '
+        'Replay the clip as needed.',
+      ),
+      findsOneWidget,
+    );
+    await tapText(tester, 'Next Question');
+
+    final firstDetail = listening.detailQuestions[0];
+    expect(find.text('Question 2 of 3 • Detail'), findsOneWidget);
+    expect(find.text(firstDetail.promptEn), findsOneWidget);
+
+    final wrongIndex =
+        (firstDetail.correctOptionIndex + 1) % firstDetail.options.length;
+    await tapText(tester, firstDetail.options[wrongIndex]);
+    await tapText(tester, 'Check Answer');
+    expect(find.text('Not quite — listen again'), findsOneWidget);
+    expect(
+      find.text('Expected answer: ${firstDetail.correctOptionText}'),
+      findsOneWidget,
+    );
+
+    await tapText(tester, 'Try Again');
+    await tapText(tester, firstDetail.correctOptionText);
+    await tapText(tester, 'Check Answer');
+    expect(find.text('Nicely done!'), findsOneWidget);
+    expect(
+      find.textContaining('Transcript hidden until you answer all 3'),
+      findsOneWidget,
+    );
+    await tapText(tester, 'Next Question');
+
+    final secondDetail = listening.detailQuestions[1];
+    expect(find.text('Question 3 of 3 • Detail'), findsOneWidget);
+    expect(find.text(secondDetail.promptEn), findsOneWidget);
+
+    await tapText(tester, secondDetail.correctOptionText);
+    await tapText(tester, 'Check Answer');
+    expect(find.text('Nicely done!'), findsOneWidget);
+    expect(find.text('Transcript (English)'), findsOneWidget);
+    expect(find.text('Next Step'), findsOneWidget);
+
+    await tapText(tester, 'Next Step');
+    expect(find.text('Step 3 of 11'), findsOneWidget);
+  });
+
   testWidgets('shows the loading state until the clip is ready', (
     tester,
   ) async {
@@ -369,6 +432,55 @@ void main() {
     expect(find.text('Nicely done!'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'renders listening detail questions at 320x568 with 1.8x text in dark mode',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final container = await pumpPlayer(tester, theme: AppTheme.dark());
+      final notifier = container.read(lessonSessionProvider.notifier);
+      final listening = pack.steps[1];
+
+      notifier.advanceToNextStep(pack);
+      await tester.pumpAndSettle();
+      expect(find.text('Question 1 of 3 • Main idea'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      notifier.selectOption(listening.correctOptionIndex!);
+      notifier.checkCurrentStep(
+        listening,
+        preferences: const LearnerPreferences(onboardingCompleted: true),
+      );
+      await tester.pumpAndSettle();
+      notifier.advanceToNextListeningQuestion(listening);
+      await tester.pumpAndSettle();
+
+      final firstDetail = listening.detailQuestions[0];
+      expect(find.text('Question 2 of 3 • Detail'), findsOneWidget);
+      expect(find.text(firstDetail.promptEn), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      notifier.selectOption(firstDetail.correctOptionIndex);
+      notifier.checkCurrentStep(
+        listening,
+        preferences: const LearnerPreferences(onboardingCompleted: true),
+      );
+      await tester.pumpAndSettle();
+      notifier.advanceToNextListeningQuestion(listening);
+      await tester.pumpAndSettle();
+
+      final secondDetail = listening.detailQuestions[1];
+      expect(find.text('Question 3 of 3 • Detail'), findsOneWidget);
+      expect(find.text(secondDetail.promptEn), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 void submitCorrectAnswer(LessonSessionNotifier notifier, LessonStep step) {
@@ -399,4 +511,12 @@ void submitCorrectAnswer(LessonSessionNotifier notifier, LessonStep step) {
     step,
     preferences: const LearnerPreferences(onboardingCompleted: true),
   );
+  for (final detailQuestion in step.detailQuestions) {
+    notifier.advanceToNextListeningQuestion(step);
+    notifier.selectOption(detailQuestion.correctOptionIndex);
+    notifier.checkCurrentStep(
+      step,
+      preferences: const LearnerPreferences(onboardingCompleted: true),
+    );
+  }
 }

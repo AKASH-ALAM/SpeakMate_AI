@@ -92,6 +92,31 @@ abstract final class LessonAnswerEvaluator {
     };
   }
 
+  /// Evaluates a detail question that follows the main-idea check.
+  static StepEvaluationResult evaluateListeningDetailQuestion(
+    LessonListeningQuestion question,
+    int? selectedOptionIndex,
+  ) {
+    if (selectedOptionIndex == question.correctOptionIndex) {
+      return StepEvaluationResult(
+        isCorrect: true,
+        headlineEn: 'Nicely done!',
+        feedbackEn: question.feedbackOnSuccessEn,
+        feedbackBn: question.feedbackOnSuccessBn,
+      );
+    }
+
+    return StepEvaluationResult(
+      isCorrect: false,
+      headlineEn: 'Not quite — listen again',
+      feedbackEn:
+          'Replay the clip, compare the supporting details, and try again, or '
+          'continue when ready.',
+      feedbackBn: question.explanationBn,
+      expectedAnswerDisplay: question.correctOptionText,
+    );
+  }
+
   static StepEvaluationResult _evaluateSingleChoice(
     LessonStep step,
     StepSubmission submission,

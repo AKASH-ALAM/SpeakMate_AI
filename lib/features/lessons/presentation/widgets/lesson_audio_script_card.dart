@@ -215,8 +215,14 @@ class _LessonAudioScriptCardState extends ConsumerState<LessonAudioScriptCard> {
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
-                          'Transcript hidden until you answer. Listen for the main '
-                          'idea first, then compare your answer with the script.',
+                          widget.step.hasDetailQuestions
+                              ? 'Transcript hidden until you answer all '
+                                    '${widget.step.comprehensionQuestionCount} '
+                                    'listening questions. Replay the clip as '
+                                    'needed.'
+                              : 'Transcript hidden until you answer. Listen for '
+                                    'the main idea first, then compare your '
+                                    'answer with the script.',
                           style: theme.textTheme.bodySmall,
                         ),
                       ),

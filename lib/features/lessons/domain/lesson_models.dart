@@ -738,6 +738,93 @@ class RoleplayScenario {
   };
 }
 
+/// A follow-up detail question asked after the main-idea check of a listening
+/// step. Detail questions keep the transcript hidden until all are answered.
+@immutable
+class LessonListeningQuestion {
+  const LessonListeningQuestion({
+    required this.id,
+    required this.promptEn,
+    required this.options,
+    required this.correctOptionIndex,
+    required this.feedbackOnSuccessEn,
+    required this.feedbackOnSuccessBn,
+    required this.explanationBn,
+  });
+
+  factory LessonListeningQuestion.fromJson(
+    Map<String, Object?> json, {
+    required String path,
+  }) {
+    return LessonListeningQuestion(
+      id: _requireString(json['id'], '$path.id'),
+      promptEn: _requireString(json['promptEn'], '$path.promptEn'),
+      options: List<String>.unmodifiable(
+        _requireStringList(json['options'], '$path.options'),
+      ),
+      correctOptionIndex: _requireInt(
+        json['correctOptionIndex'],
+        '$path.correctOptionIndex',
+      ),
+      feedbackOnSuccessEn: _requireString(
+        json['feedbackOnSuccessEn'],
+        '$path.feedbackOnSuccessEn',
+      ),
+      feedbackOnSuccessBn: _requireString(
+        json['feedbackOnSuccessBn'],
+        '$path.feedbackOnSuccessBn',
+      ),
+      explanationBn: _requireString(
+        json['explanationBn'],
+        '$path.explanationBn',
+      ),
+    );
+  }
+
+  final String id;
+  final String promptEn;
+  final List<String> options;
+  final int correctOptionIndex;
+  final String feedbackOnSuccessEn;
+  final String feedbackOnSuccessBn;
+  final String explanationBn;
+
+  String get correctOptionText =>
+      correctOptionIndex >= 0 && correctOptionIndex < options.length
+      ? options[correctOptionIndex]
+      : '';
+
+  LessonListeningQuestion copyWith({
+    String? id,
+    String? promptEn,
+    List<String>? options,
+    int? correctOptionIndex,
+    String? feedbackOnSuccessEn,
+    String? feedbackOnSuccessBn,
+    String? explanationBn,
+  }) {
+    return LessonListeningQuestion(
+      id: id ?? this.id,
+      promptEn: promptEn ?? this.promptEn,
+      options: options ?? this.options,
+      correctOptionIndex: correctOptionIndex ?? this.correctOptionIndex,
+      feedbackOnSuccessEn: feedbackOnSuccessEn ?? this.feedbackOnSuccessEn,
+      feedbackOnSuccessBn: feedbackOnSuccessBn ?? this.feedbackOnSuccessBn,
+      explanationBn: explanationBn ?? this.explanationBn,
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'promptEn': promptEn,
+    'options': options,
+    'correctOptionIndex': correctOptionIndex,
+    'feedbackOnSuccessEn': feedbackOnSuccessEn,
+    'feedbackOnSuccessBn': feedbackOnSuccessBn,
+    'explanationBn': explanationBn,
+  };
+}
+
 @immutable
 class LessonStep {
   const LessonStep({
@@ -756,6 +843,7 @@ class LessonStep {
     this.hideTranscriptUntilAnswered = false,
     this.options = const <String>[],
     this.correctOptionIndex,
+    this.detailQuestions = const <LessonListeningQuestion>[],
     this.canonicalAnswer,
     this.acceptedVariants = const <String>[],
     this.wordBank = const <String>[],
@@ -777,6 +865,16 @@ class LessonStep {
   }) {
     final rawRoleplay = json['roleplayScenario'];
     final rawFallback = json['nonRecordingFallback'];
+    final rawDetailQuestions = json['detailQuestions'] == null
+        ? const <Object?>[]
+        : _requireList(json['detailQuestions'], '$path.detailQuestions');
+    final parsedDetailQuestions = <LessonListeningQuestion>[
+      for (var i = 0; i < rawDetailQuestions.length; i++)
+        LessonListeningQuestion.fromJson(
+          _requireMap(rawDetailQuestions[i], '$path.detailQuestions[$i]'),
+          path: '$path.detailQuestions[$i]',
+        ),
+    ];
 
     return LessonStep(
       id: _requireString(json['id'], '$path.id'),
@@ -808,6 +906,9 @@ class LessonStep {
       correctOptionIndex: _optionalInt(
         json['correctOptionIndex'],
         '$path.correctOptionIndex',
+      ),
+      detailQuestions: List<LessonListeningQuestion>.unmodifiable(
+        parsedDetailQuestions,
       ),
       canonicalAnswer: _optionalString(
         json['canonicalAnswer'],
@@ -880,6 +981,7 @@ class LessonStep {
   final bool hideTranscriptUntilAnswered;
   final List<String> options;
   final int? correctOptionIndex;
+  final List<LessonListeningQuestion> detailQuestions;
   final String? canonicalAnswer;
   final List<String> acceptedVariants;
   final List<String> wordBank;
@@ -893,6 +995,20 @@ class LessonStep {
   final List<String> targetVocabIds;
   final bool reviewEligible;
   final bool examEligible;
+
+  bool get hasDetailQuestions => detailQuestions.isNotEmpty;
+
+  /// The main-idea question plus any detail questions. Always at least 1.
+  int get comprehensionQuestionCount => 1 + detailQuestions.length;
+
+  /// Returns the detail question for a 0-based question index where index 0 is
+  /// the main-idea question. Returns null for the main question or out of range.
+  LessonListeningQuestion? detailQuestionAt(int questionIndex) {
+    if (questionIndex < 1 || questionIndex > detailQuestions.length) {
+      return null;
+    }
+    return detailQuestions[questionIndex - 1];
+  }
 
   LessonStep copyWith({
     String? id,
@@ -912,6 +1028,7 @@ class LessonStep {
     List<String>? options,
     int? correctOptionIndex,
     bool clearCorrectOptionIndex = false,
+    List<LessonListeningQuestion>? detailQuestions,
     String? canonicalAnswer,
     bool clearCanonicalAnswer = false,
     List<String>? acceptedVariants,
@@ -951,6 +1068,7 @@ class LessonStep {
       correctOptionIndex: clearCorrectOptionIndex
           ? null
           : (correctOptionIndex ?? this.correctOptionIndex),
+      detailQuestions: detailQuestions ?? this.detailQuestions,
       canonicalAnswer: clearCanonicalAnswer
           ? null
           : (canonicalAnswer ?? this.canonicalAnswer),
@@ -991,6 +1109,9 @@ class LessonStep {
     'hideTranscriptUntilAnswered': hideTranscriptUntilAnswered,
     'options': options,
     'correctOptionIndex': correctOptionIndex,
+    'detailQuestions': [
+      for (final question in detailQuestions) question.toJson(),
+    ],
     'canonicalAnswer': canonicalAnswer,
     'acceptedVariants': acceptedVariants,
     'wordBank': wordBank,

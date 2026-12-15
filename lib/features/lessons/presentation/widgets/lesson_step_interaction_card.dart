@@ -58,18 +58,37 @@ class LessonStepInteractionCard extends ConsumerWidget {
     required bool isLocked,
     required LessonSessionNotifier notifier,
   }) {
-    if (step.options.isEmpty) {
+    final detailQuestion = session.currentDetailQuestion(step);
+    final options = detailQuestion?.options ?? step.options;
+    if (options.isEmpty) {
       return const SizedBox.shrink();
     }
+    final theme = Theme.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (var i = 0; i < step.options.length; i++) ...[
+        if (step.hasDetailQuestions) ...[
+          Text(
+            detailQuestion == null
+                ? 'Question 1 of ${step.comprehensionQuestionCount} • Main idea'
+                : 'Question ${session.listeningQuestionIndex + 1} of '
+                      '${step.comprehensionQuestionCount} • Detail',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
+          if (detailQuestion != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(detailQuestion.promptEn, style: theme.textTheme.bodyLarge),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        for (var i = 0; i < options.length; i++) ...[
           if (i > 0) const SizedBox(height: AppSpacing.sm),
           SmSelectionCard(
             key: ValueKey<String>('option_${step.id}_$i'),
-            title: step.options[i],
+            title: options[i],
             isSelected: session.selectedOptionIndex == i,
             onTap: isLocked ? null : () => notifier.selectOption(i),
           ),

@@ -50,6 +50,13 @@ void main() {
           expect(loaded.findAudioAsset(step.audioAssetId), isNotNull);
         }
 
+        final gistStep = loaded.steps.firstWhere(
+          (step) => step.stepType == LessonStepType.listenForMeaning,
+        );
+        expect(gistStep.detailQuestions.length, 2);
+        expect(gistStep.comprehensionQuestionCount, 3);
+        expect(gistStep.detailQuestions.first.correctOptionText, isNotEmpty);
+
         // Verify all speaking steps provide a non-recording accessibility fallback
         final speakingSteps = loaded.steps.where(
           (step) => step.stepType.isSpeakingActivity,
@@ -167,6 +174,44 @@ void main() {
         expect(result.hasCode('listening_requires_audio'), isTrue);
         expect(
           result.hasCode('listening_transcript_must_be_hidden_initially'),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'rejects invalid detail-question options and detail questions on non-listening steps',
+      () {
+        final invalidOptionsSteps = List<LessonStep>.from(day1Pack.steps);
+        final listenIndex = invalidOptionsSteps.indexWhere(
+          (step) => step.stepType == LessonStepType.listenForMeaning,
+        );
+        invalidOptionsSteps[listenIndex] = invalidOptionsSteps[listenIndex]
+            .copyWith(
+              detailQuestions: <LessonListeningQuestion>[
+                invalidOptionsSteps[listenIndex].detailQuestions.first.copyWith(
+                  options: const <String>['Only one option'],
+                  correctOptionIndex: 0,
+                ),
+              ],
+            );
+        final invalidOptionsResult = LessonSchemaValidator.validate(
+          day1Pack.copyWith(steps: invalidOptionsSteps),
+        );
+        expect(invalidOptionsResult.hasCode('invalid_choice_options'), isTrue);
+
+        final misplacedSteps = List<LessonStep>.from(day1Pack.steps);
+        final warmUpIndex = misplacedSteps.indexWhere(
+          (step) => step.stepType == LessonStepType.quickRevision,
+        );
+        misplacedSteps[warmUpIndex] = misplacedSteps[warmUpIndex].copyWith(
+          detailQuestions: day1Pack.steps[listenIndex].detailQuestions,
+        );
+        final misplacedResult = LessonSchemaValidator.validate(
+          day1Pack.copyWith(steps: misplacedSteps),
+        );
+        expect(
+          misplacedResult.hasCode('detail_questions_require_listening_choice'),
           isTrue,
         );
       },
