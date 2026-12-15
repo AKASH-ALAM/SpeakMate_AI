@@ -24,6 +24,7 @@ This file records decisions so the agent does not silently reinterpret them. Use
 | Local web preview | Flutter `web/` target scaffolded for local UI/flow preview in desktop Chrome (`http://localhost:8080` / `flutter run -d chrome`) and iPhone Safari over LAN (`http://<mac-lan-ip>:8080`); Android and iOS remain the primary production platforms | Approved (2026-12-14) |
 | Lesson audio playback | `just_audio: ^0.10.6` (MIT; Android/iOS/web; Flutter >=3.27.0) hidden behind an injectable `LessonAudioService`/factory provider so the provider can change; `audioplayers 6.8.1` was rejected because it requires Flutter >=3.44.0 while this project uses Flutter 3.41.7 | Approved (2026-12-14) |
 | Development sample audio | 13 short en-US macOS `say` TTS clips generated from the reviewed Day 1 scripts under `assets/audio/en/a1/w1_d1/`, tagged `Internal macOS TTS sample — draft for controls verification, replace before release`; used only to exercise playback controls | Approved as temporary development samples (2026-12-14) |
+| Listening comprehension flow | Listening-choice steps keep the existing main-idea single-choice prompt and may add optional `detailQuestions`; learners answer the main idea then each detail question in order before the transcript is revealed; a miss on any question flags the step for review and `attemptsCount` aggregates all checks | Approved (2026-12-15) |
 
 ## Important scheduling clarification
 
