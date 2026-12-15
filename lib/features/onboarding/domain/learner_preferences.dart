@@ -154,6 +154,7 @@ class LearnerPreferences {
     this.dailyTarget = DailyStudyTarget.minutes25,
     this.banglaExplanationsEnabled = true,
     this.preferNonRecordingMode = false,
+    this.recordVoiceConsent = false,
     this.leaderboardOptIn = false,
   });
 
@@ -165,6 +166,7 @@ class LearnerPreferences {
   final DailyStudyTarget dailyTarget;
   final bool banglaExplanationsEnabled;
   final bool preferNonRecordingMode;
+  final bool recordVoiceConsent;
   final bool leaderboardOptIn;
 
   LearnerPreferences copyWith({
@@ -174,6 +176,7 @@ class LearnerPreferences {
     DailyStudyTarget? dailyTarget,
     bool? banglaExplanationsEnabled,
     bool? preferNonRecordingMode,
+    bool? recordVoiceConsent,
     bool? leaderboardOptIn,
   }) {
     return LearnerPreferences(
@@ -185,6 +188,7 @@ class LearnerPreferences {
           banglaExplanationsEnabled ?? this.banglaExplanationsEnabled,
       preferNonRecordingMode:
           preferNonRecordingMode ?? this.preferNonRecordingMode,
+      recordVoiceConsent: recordVoiceConsent ?? this.recordVoiceConsent,
       leaderboardOptIn: leaderboardOptIn ?? this.leaderboardOptIn,
     );
   }
@@ -201,6 +205,7 @@ class LearnerPreferences {
         other.dailyTarget == dailyTarget &&
         other.banglaExplanationsEnabled == banglaExplanationsEnabled &&
         other.preferNonRecordingMode == preferNonRecordingMode &&
+        other.recordVoiceConsent == recordVoiceConsent &&
         other.leaderboardOptIn == leaderboardOptIn;
   }
 
@@ -212,6 +217,7 @@ class LearnerPreferences {
     dailyTarget,
     banglaExplanationsEnabled,
     preferNonRecordingMode,
+    recordVoiceConsent,
     leaderboardOptIn,
   );
 }

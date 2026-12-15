@@ -71,10 +71,19 @@ void main() {
       expect(find.text('Step 4 of 4'), findsOneWidget);
       expect(find.text('Your voice stays private'), findsOneWidget);
 
+      final recordingConsentSwitch = tester.widget<SwitchListTile>(
+        find.byKey(const ValueKey<String>('onboarding_record_voice_consent')),
+      );
+      expect(recordingConsentSwitch.value, isFalse);
+
       final leaderboardSwitch = tester.widget<SwitchListTile>(
         find.widgetWithText(SwitchListTile, 'Join public weekly leaderboard'),
       );
       expect(leaderboardSwitch.value, isFalse);
+
+      await tester.ensureVisible(find.text('Allow optional voice recording'));
+      await tester.tap(find.text('Allow optional voice recording'));
+      await tester.pump();
 
       await tester.ensureVisible(find.text('Prefer non-recording exercises'));
       await tester.tap(find.text('Prefer non-recording exercises'));
@@ -90,6 +99,7 @@ void main() {
       expect(repo.current.dailyTarget, DailyStudyTarget.minutes15);
       expect(repo.current.banglaExplanationsEnabled, isTrue);
       expect(repo.current.preferNonRecordingMode, isTrue);
+      expect(repo.current.recordVoiceConsent, isTrue);
       expect(repo.current.leaderboardOptIn, isFalse);
     },
   );
@@ -150,7 +160,7 @@ void main() {
   );
 
   testWidgets(
-    'renders all four onboarding steps without overflow at 320x568 with 1.8x text scale',
+    'renders all four onboarding steps at 320x568 with 1.8x text scale in dark mode',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1.0;
@@ -167,7 +177,7 @@ void main() {
             learnerPreferencesRepositoryProvider.overrideWithValue(repo),
           ],
           child: MaterialApp(
-            theme: AppTheme.light(),
+            theme: AppTheme.dark(),
             home: const OnboardingScreen(),
           ),
         ),

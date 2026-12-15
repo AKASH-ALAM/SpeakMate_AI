@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speakmate_ai/app/theme/app_spacing.dart';
+import 'package:speakmate_ai/core/voice/voice_recording_service.dart';
 import 'package:speakmate_ai/core/widgets/sm_button.dart';
 import 'package:speakmate_ai/core/widgets/sm_progress_bar.dart';
 import 'package:speakmate_ai/core/widgets/sm_selection_card.dart';
@@ -31,6 +32,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _banglaEnabled = LearnerPreferences.defaults.banglaExplanationsEnabled;
   bool _preferNonRecordingMode =
       LearnerPreferences.defaults.preferNonRecordingMode;
+  bool _recordVoiceConsent = LearnerPreferences.defaults.recordVoiceConsent;
   bool _leaderboardOptIn = LearnerPreferences.defaults.leaderboardOptIn;
 
   void _syncInitialDraft(LearnerPreferences? loaded) {
@@ -43,6 +45,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _dailyTarget = loaded.dailyTarget;
     _banglaEnabled = loaded.banglaExplanationsEnabled;
     _preferNonRecordingMode = loaded.preferNonRecordingMode;
+    _recordVoiceConsent = loaded.recordVoiceConsent;
     _leaderboardOptIn = loaded.leaderboardOptIn;
   }
 
@@ -80,6 +83,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       dailyTarget: _dailyTarget,
       banglaExplanationsEnabled: _banglaEnabled,
       preferNonRecordingMode: _preferNonRecordingMode,
+      recordVoiceConsent: _recordVoiceConsent,
       leaderboardOptIn: _leaderboardOptIn,
     );
 
@@ -91,6 +95,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         return;
       }
       widget.onCompleted?.call();
+    } on VoiceRecordingException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _saveError = error.message;
+      });
     } catch (_) {
       if (!mounted) {
         return;
@@ -431,14 +442,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Microphone permission is requested only when you start a speaking activity — never during setup.',
+                  'Microphone permission is requested only when you tap Start Recording in a speaking activity — never during setup.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'Raw voice audio is never stored by default.',
+                  'Optional temporary recordings are off by default. Clips stay on this device, are never uploaded, and are deleted when you leave the stage or withdraw consent.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -452,6 +463,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           child: Column(
             children: [
               SwitchListTile.adaptive(
+                key: const ValueKey<String>('onboarding_record_voice_consent'),
+                value: _recordVoiceConsent,
+                onChanged: _isSaving
+                    ? null
+                    : (value) {
+                        setState(() {
+                          _recordVoiceConsent = value;
+                        });
+                      },
+                title: const Text('Allow optional voice recording'),
+                subtitle: const Text(
+                  'Off by default. Temporary clips stay on this device, are never uploaded, and are deleted when you leave the stage or withdraw consent.',
+                ),
+              ),
+              const Divider(height: 1),
+              SwitchListTile.adaptive(
+                key: const ValueKey<String>('onboarding_non_recording_mode'),
                 value: _preferNonRecordingMode,
                 onChanged: _isSaving
                     ? null
@@ -467,6 +495,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               const Divider(height: 1),
               SwitchListTile.adaptive(
+                key: const ValueKey<String>('onboarding_leaderboard_opt_in'),
                 value: _leaderboardOptIn,
                 onChanged: _isSaving
                     ? null

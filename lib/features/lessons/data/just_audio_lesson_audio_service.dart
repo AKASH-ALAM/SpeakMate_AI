@@ -53,13 +53,20 @@ class JustAudioLessonAudioService implements LessonAudioService {
   Stream<LessonAudioState> get stateStream => _controller.stream;
 
   @override
-  Future<void> load(String assetKey) async {
+  Future<void> load(String assetKey) =>
+      _loadSource(() => _player.setAsset('assets/$assetKey'));
+
+  @override
+  Future<void> loadFile(String filePath) =>
+      _loadSource(() => _player.setFilePath(filePath));
+
+  Future<void> _loadSource(Future<Duration?> Function() setSource) async {
     _hasError = false;
     _emit(const LessonAudioState(status: LessonAudioPlaybackStatus.loading));
     try {
       await _player.pause();
       await _player.setSpeed(1.0);
-      final duration = await _player.setAsset('assets/$assetKey');
+      final duration = await setSource();
       _state = LessonAudioState(
         status: LessonAudioPlaybackStatus.paused,
         duration: duration ?? _player.duration,

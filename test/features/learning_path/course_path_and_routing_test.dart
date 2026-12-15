@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speakmate_ai/app/app.dart';
 import 'package:speakmate_ai/app/theme/app_spacing.dart';
+import 'package:speakmate_ai/core/voice/platform_voice_recording_service.dart';
 import 'package:speakmate_ai/core/widgets/sm_button.dart';
 import 'package:speakmate_ai/features/learning_path/presentation/widgets/path_node_card.dart';
 import 'package:speakmate_ai/features/lessons/application/lesson_audio_providers.dart';
@@ -15,10 +16,15 @@ import 'package:speakmate_ai/features/onboarding/data/local_learner_preferences_
 import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
 
 import '../../support/fake_lesson_audio_service.dart';
+import '../../support/fake_voice_recording_service.dart';
 
 late LessonPack _day1Pack;
 
-ProviderScope _buildApp(InMemoryLearnerPreferencesRepository repo) {
+ProviderScope _buildApp(
+  InMemoryLearnerPreferencesRepository repo, {
+  FakeVoiceRecordingServiceFactory? recordingFactory,
+}) {
+  final factory = recordingFactory ?? FakeVoiceRecordingServiceFactory();
   return ProviderScope(
     overrides: [
       learnerPreferencesRepositoryProvider.overrideWithValue(repo),
@@ -30,6 +36,7 @@ ProviderScope _buildApp(InMemoryLearnerPreferencesRepository repo) {
       lessonAudioServiceFactoryProvider.overrideWithValue(
         FakeLessonAudioServiceFactory().call,
       ),
+      voiceRecordingServiceFactoryProvider.overrideWithValue(factory.call),
     ],
     child: const SpeakMateApp(),
   );
@@ -255,6 +262,162 @@ void main() {
   );
 
   testWidgets(
+    'discards an active temporary recording when switching bottom navigation tabs',
+    (WidgetTester tester) async {
+      final repo = InMemoryLearnerPreferencesRepository(
+        initial: const LearnerPreferences(
+          onboardingCompleted: true,
+          recordVoiceConsent: true,
+        ),
+      );
+      final recordingFactory = FakeVoiceRecordingServiceFactory();
+
+      await tester.pumpWidget(
+        _buildApp(repo, recordingFactory: recordingFactory),
+      );
+      await tester.pumpAndSettle();
+
+      final currentLessonFinder = find.text(
+        "Asking Someone's Name and Country",
+      );
+      await tester.ensureVisible(currentLessonFinder);
+      await tester.tap(currentLessonFinder);
+      await tester.pumpAndSettle();
+      final goToLessonFinder = find.text('Go to Lesson Tab');
+      await tester.ensureVisible(goToLessonFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(goToLessonFinder);
+      await tester.pumpAndSettle();
+      expect(find.text('Daily Lesson Player'), findsOneWidget);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.text('Daily Lesson Player')),
+      );
+      final notifier = container.read(lessonSessionProvider.notifier);
+      for (var i = 0; i < 8; i++) {
+        notifier.advanceToNextStep(_day1Pack);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Step 9 of 11'), findsOneWidget);
+
+      final startFinder = find.byKey(
+        const ValueKey<String>('voice_recorder_start'),
+      );
+      await tester.ensureVisible(startFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(startFinder);
+      await tester.pumpAndSettle();
+      final recorder = recordingFactory.latest;
+      expect(recorder.isRecording, isTrue);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Course'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('A1 Everyday English Path'), findsOneWidget);
+      expect(recorder.isRecording, isFalse);
+      expect(recorder.discardCount, greaterThanOrEqualTo(1));
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Lesson'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Step 9 of 11'), findsOneWidget);
+      expect(
+        find.text(
+          'Temporary recording was discarded when you left the activity.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('voice_recorder_play')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'manages optional recording consent and temporary clip deletion from Study Preferences',
+    (WidgetTester tester) async {
+      final repo = InMemoryLearnerPreferencesRepository(
+        initial: const LearnerPreferences(onboardingCompleted: true),
+      );
+      final recordingFactory = FakeVoiceRecordingServiceFactory();
+
+      await tester.pumpWidget(
+        _buildApp(repo, recordingFactory: recordingFactory),
+      );
+      await tester.pumpAndSettle();
+
+      final editButton = find.text('Edit Study Preferences');
+      await tester.ensureVisible(editButton);
+      await tester.tap(editButton);
+      await tester.pumpAndSettle();
+
+      final consentSwitchFinder = find.byKey(
+        const ValueKey<String>('preferences_record_voice_consent'),
+      );
+      await tester.ensureVisible(consentSwitchFinder);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(consentSwitchFinder).value, isFalse);
+
+      await tester.tap(consentSwitchFinder);
+      await tester.pump();
+      expect(tester.widget<SwitchListTile>(consentSwitchFinder).value, isTrue);
+      await tester.ensureVisible(find.text('Save Preferences'));
+      await tester.tap(find.text('Save Preferences'));
+      await tester.pumpAndSettle();
+
+      expect(repo.current.recordVoiceConsent, isTrue);
+      expect(recordingFactory.instances, isEmpty);
+
+      // Reopen and delete any temporary clips explicitly.
+      await tester.ensureVisible(editButton);
+      await tester.tap(editButton);
+      await tester.pumpAndSettle();
+      final deleteRecordingsButton = find.byKey(
+        const ValueKey<String>('preferences_delete_temp_recordings'),
+      );
+      await tester.ensureVisible(deleteRecordingsButton);
+      await tester.pumpAndSettle();
+      await tester.tap(deleteRecordingsButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Temporary recordings deleted from this device.'),
+        findsOneWidget,
+      );
+      expect(recordingFactory.instances, hasLength(1));
+      expect(recordingFactory.instances.first.deleteAllCount, 1);
+      expect(recordingFactory.instances.first.disposeCount, 1);
+
+      // Withdrawing consent deletes temporary clips before saving.
+      await tester.ensureVisible(consentSwitchFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(consentSwitchFinder);
+      await tester.pump();
+      await tester.ensureVisible(find.text('Save Preferences'));
+      await tester.tap(find.text('Save Preferences'));
+      await tester.pumpAndSettle();
+
+      expect(repo.current.recordVoiceConsent, isFalse);
+      expect(recordingFactory.instances, hasLength(2));
+      expect(recordingFactory.instances.last.deleteAllCount, 1);
+      expect(recordingFactory.instances.last.disposeCount, 1);
+    },
+  );
+
+  testWidgets(
     'Course Path, Preview Sheet, and Preferences Sheet meet touch target, semantics, dark mode, and 320x568 @ 1.8x checks',
     (WidgetTester tester) async {
       final semanticsHandle = tester.ensureSemantics();
@@ -272,6 +435,7 @@ void main() {
           initial: const LearnerPreferences(
             onboardingCompleted: true,
             preferNonRecordingMode: true,
+            recordVoiceConsent: true,
           ),
         );
 
@@ -322,6 +486,13 @@ void main() {
         await tester.tap(find.byTooltip('Edit study preferences'));
         await tester.pumpAndSettle();
         expect(find.text('Study Preferences'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(
+          find.byKey(
+            const ValueKey<String>('preferences_delete_temp_recordings'),
+          ),
+        );
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tester.tap(find.byTooltip('Close'));
         await tester.pumpAndSettle();

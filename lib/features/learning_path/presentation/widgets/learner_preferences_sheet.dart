@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speakmate_ai/app/theme/app_spacing.dart';
+import 'package:speakmate_ai/core/voice/platform_voice_recording_service.dart';
+import 'package:speakmate_ai/core/voice/voice_recording_service.dart';
 import 'package:speakmate_ai/core/widgets/sm_button.dart';
 import 'package:speakmate_ai/core/widgets/sm_selection_card.dart';
 import 'package:speakmate_ai/features/onboarding/application/onboarding_providers.dart';
@@ -31,10 +33,14 @@ class _LearnerPreferencesSheetState
   late DailyStudyTarget _dailyTarget;
   late bool _banglaEnabled;
   late bool _preferNonRecordingMode;
+  late bool _recordVoiceConsent;
   late bool _leaderboardOptIn;
 
   bool _isSaving = false;
+  bool _isDeletingRecordings = false;
   String? _saveError;
+  String? _privacyMessage;
+  bool _privacyMessageIsError = false;
 
   @override
   void initState() {
@@ -47,11 +53,64 @@ class _LearnerPreferencesSheetState
     _dailyTarget = current.dailyTarget;
     _banglaEnabled = current.banglaExplanationsEnabled;
     _preferNonRecordingMode = current.preferNonRecordingMode;
+    _recordVoiceConsent = current.recordVoiceConsent;
     _leaderboardOptIn = current.leaderboardOptIn;
   }
 
+  Future<void> _clearTemporaryRecordings() async {
+    final service = ref.read(voiceRecordingServiceFactoryProvider)();
+    try {
+      await service.deleteAllTemporaryRecordings();
+    } finally {
+      await service.dispose();
+    }
+  }
+
+  Future<void> _deleteTemporaryRecordings() async {
+    if (_isDeletingRecordings || _isSaving) {
+      return;
+    }
+    setState(() {
+      _isDeletingRecordings = true;
+      _privacyMessage = null;
+      _privacyMessageIsError = false;
+    });
+    try {
+      await _clearTemporaryRecordings();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _privacyMessage = 'Temporary recordings deleted from this device.';
+      });
+    } on VoiceRecordingException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _privacyMessage = error.message;
+        _privacyMessageIsError = true;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _privacyMessage =
+            'Could not delete temporary recordings. Please try again.';
+        _privacyMessageIsError = true;
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isDeletingRecordings = false;
+        });
+      }
+    }
+  }
+
   Future<void> _savePreferences() async {
-    if (_isSaving) {
+    if (_isSaving || _isDeletingRecordings) {
       return;
     }
 
@@ -67,6 +126,7 @@ class _LearnerPreferencesSheetState
       dailyTarget: _dailyTarget,
       banglaExplanationsEnabled: _banglaEnabled,
       preferNonRecordingMode: _preferNonRecordingMode,
+      recordVoiceConsent: _recordVoiceConsent,
       leaderboardOptIn: _leaderboardOptIn,
     );
 
@@ -78,6 +138,14 @@ class _LearnerPreferencesSheetState
         return;
       }
       Navigator.of(context).pop();
+    } on VoiceRecordingException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _saveError = error.message;
+        _isSaving = false;
+      });
     } catch (_) {
       if (!mounted) {
         return;
@@ -127,7 +195,7 @@ class _LearnerPreferencesSheetState
                     ),
                   ),
                   IconButton(
-                    onPressed: _isSaving
+                    onPressed: _isSaving || _isDeletingRecordings
                         ? null
                         : () => Navigator.of(context).pop(),
                     tooltip: 'Close',
@@ -260,6 +328,29 @@ class _LearnerPreferencesSheetState
                           ),
                           const Divider(height: 1),
                           SwitchListTile.adaptive(
+                            key: const ValueKey<String>(
+                              'preferences_record_voice_consent',
+                            ),
+                            value: _recordVoiceConsent,
+                            onChanged: _isSaving
+                                ? null
+                                : (value) {
+                                    setState(() {
+                                      _recordVoiceConsent = value;
+                                    });
+                                  },
+                            title: const Text('Allow optional voice recording'),
+                            subtitle: Text(
+                              _recordVoiceConsent
+                                  ? 'Microphone permission is requested only when you tap Start Recording. Temporary clips stay on this device, are never uploaded, and are deleted when you leave the stage or withdraw consent.'
+                                  : 'Off by default. No microphone access is requested unless you enable this and tap Start Recording.',
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          SwitchListTile.adaptive(
+                            key: const ValueKey<String>(
+                              'preferences_non_recording_mode',
+                            ),
                             value: _preferNonRecordingMode,
                             onChanged: _isSaving
                                 ? null
@@ -275,6 +366,9 @@ class _LearnerPreferencesSheetState
                           ),
                           const Divider(height: 1),
                           SwitchListTile.adaptive(
+                            key: const ValueKey<String>(
+                              'preferences_leaderboard_opt_in',
+                            ),
                             value: _leaderboardOptIn,
                             onChanged: _isSaving
                                 ? null
@@ -285,10 +379,59 @@ class _LearnerPreferencesSheetState
                                   },
                             title: const Text('Join public weekly leaderboard'),
                             subtitle: const Text(
-                              'Off by default. Raw voice audio is never stored by default.',
+                              'Off by default. Raw voice audio is never uploaded to the leaderboard.',
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Temporary voice clips',
+                              style: theme.textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              'Optional speaking recordings are kept only in the '
+                              'app cache for the current attempt. They are never '
+                              'uploaded or saved to an account, and are deleted '
+                              'when you leave the stage or step, record again, '
+                              'tap Delete in the lesson, withdraw consent, or '
+                              'start a new app session.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            OutlinedButton.icon(
+                              key: const ValueKey<String>(
+                                'preferences_delete_temp_recordings',
+                              ),
+                              onPressed: _isSaving || _isDeletingRecordings
+                                  ? null
+                                  : _deleteTemporaryRecordings,
+                              icon: const Icon(Icons.delete_outline, size: 18),
+                              label: const Text('Delete temporary recordings'),
+                            ),
+                            if (_privacyMessage != null) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                _privacyMessage!,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: _privacyMessageIsError
+                                      ? colorScheme.error
+                                      : colorScheme.primary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                     if (scrollActionsWithContent) ...[
@@ -374,12 +517,16 @@ class _LearnerPreferencesSheetState
                 label: 'Save Preferences',
                 icon: Icons.check,
                 isLoading: _isSaving,
-                onPressed: _savePreferences,
+                onPressed: _isSaving || _isDeletingRecordings
+                    ? null
+                    : _savePreferences,
               ),
               const SizedBox(height: AppSpacing.sm),
               SmSecondaryButton(
                 label: 'Cancel',
-                onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                onPressed: _isSaving || _isDeletingRecordings
+                    ? null
+                    : () => Navigator.of(context).pop(),
               ),
             ],
           );
@@ -390,7 +537,9 @@ class _LearnerPreferencesSheetState
             Expanded(
               child: SmSecondaryButton(
                 label: 'Cancel',
-                onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                onPressed: _isSaving || _isDeletingRecordings
+                    ? null
+                    : () => Navigator.of(context).pop(),
               ),
             ),
             const SizedBox(width: AppSpacing.md),
@@ -400,7 +549,9 @@ class _LearnerPreferencesSheetState
                 label: 'Save Preferences',
                 icon: Icons.check,
                 isLoading: _isSaving,
-                onPressed: _savePreferences,
+                onPressed: _isSaving || _isDeletingRecordings
+                    ? null
+                    : _savePreferences,
               ),
             ),
           ],

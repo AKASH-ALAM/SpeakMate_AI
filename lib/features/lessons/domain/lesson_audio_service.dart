@@ -61,6 +61,8 @@ abstract interface class LessonAudioService {
 
   Future<void> load(String assetKey);
 
+  Future<void> loadFile(String filePath);
+
   Future<void> play();
 
   Future<void> pause();

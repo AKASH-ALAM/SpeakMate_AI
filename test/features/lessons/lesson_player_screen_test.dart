@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speakmate_ai/app/theme/app_theme.dart';
+import 'package:speakmate_ai/core/voice/platform_voice_recording_service.dart';
+import 'package:speakmate_ai/core/voice/voice_recording_service.dart';
 import 'package:speakmate_ai/features/lessons/application/lesson_audio_providers.dart';
 import 'package:speakmate_ai/features/lessons/application/lesson_providers.dart';
 import 'package:speakmate_ai/features/lessons/application/lesson_session_notifier.dart';
@@ -14,6 +16,7 @@ import 'package:speakmate_ai/features/onboarding/data/local_learner_preferences_
 import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
 
 import '../../support/fake_lesson_audio_service.dart';
+import '../../support/fake_voice_recording_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,8 +36,12 @@ void main() {
     ),
     ThemeData? theme,
     FakeLessonAudioServiceFactory? audioFactory,
+    FakeVoiceRecordingServiceFactory? recordingFactory,
+    ValueNotifier<bool>? activityVisible,
   }) async {
     final factory = audioFactory ?? FakeLessonAudioServiceFactory();
+    final recording = recordingFactory ?? FakeVoiceRecordingServiceFactory();
+    const player = Scaffold(body: LessonPlayerScreen());
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -47,10 +54,20 @@ void main() {
             }),
           ),
           lessonAudioServiceFactoryProvider.overrideWithValue(factory.call),
+          voiceRecordingServiceFactoryProvider.overrideWithValue(
+            recording.call,
+          ),
         ],
         child: MaterialApp(
           theme: theme ?? AppTheme.light(),
-          home: const Scaffold(body: LessonPlayerScreen()),
+          home: activityVisible == null
+              ? player
+              : ValueListenableBuilder<bool>(
+                  valueListenable: activityVisible,
+                  builder: (context, isVisible, child) =>
+                      TickerMode(enabled: isVisible, child: child!),
+                  child: player,
+                ),
         ),
       ),
     );
@@ -76,6 +93,26 @@ void main() {
 
   Future<void> tapText(WidgetTester tester, String text) =>
       tapFinder(tester, find.text(text));
+
+  Future<void> advanceToStep(
+    WidgetTester tester,
+    ProviderContainer container,
+    int targetStepNumber,
+  ) async {
+    final notifier = container.read(lessonSessionProvider.notifier);
+    for (var i = 1; i < targetStepNumber; i++) {
+      notifier.advanceToNextStep(pack);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapWhileRecording(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pump();
+    await tester.tap(finder);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+  }
 
   testWidgets('shows the Day 1 lesson start and both reference sheets', (
     tester,
@@ -547,6 +584,617 @@ void main() {
     },
   );
 
+  testWidgets(
+    'keeps recording off by default and leaves self-check first-class',
+    (tester) async {
+      useTallViewport(tester);
+      final recordingFactory = FakeVoiceRecordingServiceFactory();
+      final container = await pumpPlayer(
+        tester,
+        recordingFactory: recordingFactory,
+      );
+      await advanceToStep(tester, container, 6);
+
+      expect(find.text('Step 6 of 11'), findsOneWidget);
+      expect(find.text('Optional voice playback'), findsNothing);
+      expect(
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+        findsNothing,
+      );
+      expect(
+        find.text(
+          'Self-check only. No voice recording is on for this activity.',
+        ),
+        findsOneWidget,
+      );
+      expect(recordingFactory.instances, isEmpty);
+
+      await tapText(tester, 'I said the line slowly and clearly');
+      expect(
+        container.read(lessonSessionProvider).completedSpeakingAloud,
+        isTrue,
+      );
+      expect(recordingFactory.instances, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'requests microphone permission only when Start Recording is tapped',
+    (tester) async {
+      useTallViewport(tester);
+      final recordingFactory = FakeVoiceRecordingServiceFactory(
+        create: () => FakeVoiceRecordingService(
+          permission: VoiceRecordingPermissionStatus.denied,
+          requestedPermission: VoiceRecordingPermissionStatus.granted,
+        ),
+      );
+      final container = await pumpPlayer(
+        tester,
+        preferences: const LearnerPreferences(
+          onboardingCompleted: true,
+          recordVoiceConsent: true,
+        ),
+        recordingFactory: recordingFactory,
+      );
+      await advanceToStep(tester, container, 9);
+
+      expect(find.text('Optional voice playback'), findsOneWidget);
+      final recorder = recordingFactory.latest;
+      expect(recorder.hasPermissionCount, 0);
+      expect(recorder.requestPermissionCount, 0);
+      expect(recorder.startCount, 0);
+
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+      );
+      expect(recorder.hasPermissionCount, 1);
+      expect(recorder.requestPermissionCount, 1);
+      expect(recorder.startCount, 1);
+      expect(recorder.isRecording, isTrue);
+      expect(find.textContaining('Recording…'), findsOneWidget);
+
+      await tapWhileRecording(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_cancel')),
+      );
+      await tester.pumpAndSettle();
+      expect(recorder.isRecording, isFalse);
+      expect(find.text('Recording discarded.'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'explains denied microphone permission and preserves self-check',
+    (tester) async {
+      useTallViewport(tester);
+      final recordingFactory = FakeVoiceRecordingServiceFactory(
+        create: () => FakeVoiceRecordingService(
+          permission: VoiceRecordingPermissionStatus.denied,
+          requestedPermission: VoiceRecordingPermissionStatus.denied,
+        ),
+      );
+      final container = await pumpPlayer(
+        tester,
+        preferences: const LearnerPreferences(
+          onboardingCompleted: true,
+          recordVoiceConsent: true,
+        ),
+        recordingFactory: recordingFactory,
+      );
+      await advanceToStep(tester, container, 9);
+
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+      );
+      final recorder = recordingFactory.latest;
+      expect(recorder.requestPermissionCount, 1);
+      expect(recorder.startCount, 0);
+      expect(
+        find.textContaining('Microphone permission was denied.'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('self-check and non-recording alternative'),
+        findsOneWidget,
+      );
+
+      await tapText(tester, 'I said this aloud');
+      expect(
+        container.read(lessonSessionProvider).completedSpeakingAloud,
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('explains blocked microphone permission with Settings guidance', (
+    tester,
+  ) async {
+    useTallViewport(tester);
+    final recordingFactory = FakeVoiceRecordingServiceFactory(
+      create: () => FakeVoiceRecordingService(
+        permission: VoiceRecordingPermissionStatus.denied,
+        requestedPermission: VoiceRecordingPermissionStatus.permanentlyDenied,
+      ),
+    );
+    final container = await pumpPlayer(
+      tester,
+      preferences: const LearnerPreferences(
+        onboardingCompleted: true,
+        recordVoiceConsent: true,
+      ),
+      recordingFactory: recordingFactory,
+    );
+    await advanceToStep(tester, container, 9);
+
+    await tapFinder(
+      tester,
+      find.byKey(const ValueKey<String>('voice_recorder_start')),
+    );
+
+    expect(
+      find.textContaining('Microphone access is blocked on this device.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('device Settings'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('voice_recorder_start')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'records, plays back, re-records, and deletes one temporary clip',
+    (tester) async {
+      useTallViewport(tester);
+      final recordingFactory = FakeVoiceRecordingServiceFactory();
+      final audioFactory = FakeLessonAudioServiceFactory();
+      final container = await pumpPlayer(
+        tester,
+        preferences: const LearnerPreferences(
+          onboardingCompleted: true,
+          recordVoiceConsent: true,
+        ),
+        recordingFactory: recordingFactory,
+        audioFactory: audioFactory,
+      );
+      await advanceToStep(tester, container, 9);
+
+      final recorder = recordingFactory.latest;
+      final playback = audioFactory.latest;
+      expect(recorder.hasPermissionCount, 0);
+      expect(recorder.requestPermissionCount, 0);
+
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+      );
+      expect(recorder.hasPermissionCount, 1);
+      expect(recorder.requestPermissionCount, 0);
+      expect(recorder.startCount, 1);
+      expect(find.text('Recording… 0:00 / 0:20'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('Recording… 0:03 / 0:20'), findsOneWidget);
+
+      await tapWhileRecording(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_stop')),
+      );
+      await tester.pumpAndSettle();
+      expect(recorder.stopCount, 1);
+      expect(find.text('Temporary clip ready • 0:03'), findsOneWidget);
+      expect(playback.fileLoadCount, 1);
+      expect(playback.lastFilePath, '/tmp/speakmate_voice_temp.m4a');
+      expect(playback.loadCount, 0);
+
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_play')),
+      );
+      expect(playback.playCount, 1);
+      expect(find.text('Pause'), findsOneWidget);
+
+      await tapFinder(tester, find.text('Pause'));
+      expect(playback.playCount, 1);
+      expect(find.text('Play'), findsOneWidget);
+
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_play')),
+      );
+      playback.emit(
+        playback.state.copyWith(status: LessonAudioPlaybackStatus.completed),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Play Again'), findsOneWidget);
+      await tapFinder(tester, find.text('Play Again'));
+      expect(playback.replayCount, 1);
+      expect(find.text('Pause'), findsOneWidget);
+
+      await tapWhileRecording(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_record_again')),
+      );
+      expect(recorder.startCount, 2);
+      expect(recorder.isRecording, isTrue);
+      expect(find.textContaining('Recording…'), findsOneWidget);
+
+      await tapWhileRecording(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_stop')),
+      );
+      await tester.pumpAndSettle();
+      expect(recorder.stopCount, 2);
+      expect(playback.fileLoadCount, 2);
+
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_delete')),
+      );
+      expect(find.text('Temporary clip deleted.'), findsOneWidget);
+      expect(recorder.isRecording, isFalse);
+      expect(recorder.discardCount, greaterThanOrEqualTo(3));
+      expect(
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'hides recorder on the shadowing listen stage and deletes clips on stage and step changes',
+    (tester) async {
+      useTallViewport(tester);
+      final recordingFactory = FakeVoiceRecordingServiceFactory();
+      final container = await pumpPlayer(
+        tester,
+        preferences: const LearnerPreferences(
+          onboardingCompleted: true,
+          recordVoiceConsent: true,
+        ),
+        recordingFactory: recordingFactory,
+      );
+      await advanceToStep(tester, container, 7);
+
+      expect(find.text('Stage 1 of 3'), findsOneWidget);
+      expect(find.text('Optional voice playback'), findsNothing);
+      expect(
+        find.text(
+          'Self-check only. No voice recording is on for this activity.',
+        ),
+        findsOneWidget,
+      );
+      expect(recordingFactory.instances, isEmpty);
+
+      await tapText(tester, 'I listened and understood the exchange');
+      await tapText(tester, 'Next Stage');
+      expect(find.text('Chunk 1 of 3'), findsOneWidget);
+      expect(find.text('Optional voice playback'), findsOneWidget);
+      expect(recordingFactory.instances, hasLength(1));
+      final firstRecorder = recordingFactory.instances.first;
+
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+      );
+      await tapWhileRecording(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_stop')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Temporary clip ready'), findsOneWidget);
+
+      await tapText(tester, 'I said this chunk aloud');
+      await tapText(tester, 'Next Chunk');
+
+      expect(find.text('Chunk 2 of 3'), findsOneWidget);
+      expect(recordingFactory.instances, hasLength(2));
+      expect(firstRecorder.disposed, isTrue);
+      expect(firstRecorder.disposeCount, 1);
+      expect(firstRecorder.discardCount, greaterThanOrEqualTo(2));
+
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+      );
+      final secondRecorder = recordingFactory.instances.last;
+      expect(secondRecorder.isRecording, isTrue);
+
+      container.read(lessonSessionProvider.notifier).advanceToNextStep(pack);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Step 8 of 11'), findsOneWidget);
+      expect(find.text('Optional voice playback'), findsNothing);
+      expect(secondRecorder.disposed, isTrue);
+      expect(secondRecorder.disposeCount, 1);
+      expect(secondRecorder.isRecording, isFalse);
+    },
+  );
+
+  testWidgets(
+    'discards a temporary recording when the app backgrounds and on tab switch',
+    (tester) async {
+      useTallViewport(tester);
+      final activityVisible = ValueNotifier<bool>(true);
+      addTearDown(activityVisible.dispose);
+      final recordingFactory = FakeVoiceRecordingServiceFactory();
+      final container = await pumpPlayer(
+        tester,
+        preferences: const LearnerPreferences(
+          onboardingCompleted: true,
+          recordVoiceConsent: true,
+        ),
+        recordingFactory: recordingFactory,
+        activityVisible: activityVisible,
+      );
+      await advanceToStep(tester, container, 9);
+
+      final recorder = recordingFactory.latest;
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+      );
+      expect(recorder.isRecording, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(recorder.isRecording, isFalse);
+      expect(recorder.discardCount, greaterThanOrEqualTo(1));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Temporary recording was discarded when the app left the '
+          'foreground.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+        findsOneWidget,
+      );
+
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+      );
+      expect(recorder.isRecording, isTrue);
+
+      activityVisible.value = false;
+      await tester.pumpAndSettle();
+      expect(recorder.isRecording, isFalse);
+      expect(
+        find.text(
+          'Temporary recording was discarded when you left the activity.',
+        ),
+        findsOneWidget,
+      );
+
+      activityVisible.value = true;
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('auto-stops a temporary recording at the 20-second limit', (
+    tester,
+  ) async {
+    useTallViewport(tester);
+    final recordingFactory = FakeVoiceRecordingServiceFactory();
+    final container = await pumpPlayer(
+      tester,
+      preferences: const LearnerPreferences(
+        onboardingCompleted: true,
+        recordVoiceConsent: true,
+      ),
+      recordingFactory: recordingFactory,
+    );
+    await advanceToStep(tester, container, 9);
+
+    await tapFinder(
+      tester,
+      find.byKey(const ValueKey<String>('voice_recorder_start')),
+    );
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pumpAndSettle();
+
+    final recorder = recordingFactory.latest;
+    expect(recorder.stopCount, 1);
+    expect(recorder.isRecording, isFalse);
+    expect(
+      find.text('Stopped automatically at the 20-second limit.'),
+      findsOneWidget,
+    );
+    expect(find.text('Temporary clip ready • 0:03'), findsOneWidget);
+  });
+
+  testWidgets(
+    'shows friendly unsupported, start-error, and playback-error states',
+    (tester) async {
+      useTallViewport(tester);
+      final unsupportedFactory = FakeVoiceRecordingServiceFactory(
+        create: () => FakeVoiceRecordingService(
+          supported: false,
+          permission: VoiceRecordingPermissionStatus.unsupported,
+          requestedPermission: VoiceRecordingPermissionStatus.unsupported,
+        ),
+      );
+      final unsupportedContainer = await pumpPlayer(
+        tester,
+        preferences: const LearnerPreferences(
+          onboardingCompleted: true,
+          recordVoiceConsent: true,
+        ),
+        recordingFactory: unsupportedFactory,
+      );
+      await advanceToStep(tester, unsupportedContainer, 9);
+
+      expect(
+        find.text(
+          'Voice recording is not available on this device or browser. You can '
+          'keep using the self-check below.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('speaking_confirm_a1_w1_d1_s09')),
+        findsOneWidget,
+      );
+
+      // Fresh widget tree for start and playback error recovery.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      final recordingFactory = FakeVoiceRecordingServiceFactory(
+        create: () => FakeVoiceRecordingService()..failStart = true,
+      );
+      final audioFactory = FakeLessonAudioServiceFactory();
+      final container = await pumpPlayer(
+        tester,
+        preferences: const LearnerPreferences(
+          onboardingCompleted: true,
+          recordVoiceConsent: true,
+        ),
+        recordingFactory: recordingFactory,
+        audioFactory: audioFactory,
+      );
+      await advanceToStep(tester, container, 9);
+
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+      );
+      expect(
+        find.text('Recording could not start. Please try again.'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+        findsOneWidget,
+      );
+
+      final recorder = recordingFactory.latest;
+      recorder.failStart = false;
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+      );
+      expect(recorder.isRecording, isTrue);
+
+      final playback = audioFactory.latest;
+      playback.failLoad = true;
+      await tapWhileRecording(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_stop')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Could not play the temporary clip. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('Retry Playback'), findsOneWidget);
+
+      playback.failLoad = false;
+      await tapFinder(tester, find.text('Retry Playback'));
+      expect(playback.fileLoadCount, 2);
+      expect(
+        find.text('Could not play the temporary clip. Please try again.'),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<ButtonStyleButton>(
+              find.byKey(const ValueKey<String>('voice_recorder_play')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+
+      // A failed stop discards the broken clip and returns to idle.
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_record_again')),
+      );
+      expect(recorder.isRecording, isTrue);
+      recorder.failStop = true;
+      await tapWhileRecording(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_stop')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Recording could not be saved. Please try again.'),
+        findsOneWidget,
+      );
+      expect(recorder.isRecording, isFalse);
+      expect(
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'hides and discards the recorder when the non-recording alternative is enabled',
+    (tester) async {
+      useTallViewport(tester);
+      final recordingFactory = FakeVoiceRecordingServiceFactory();
+      final container = await pumpPlayer(
+        tester,
+        preferences: const LearnerPreferences(
+          onboardingCompleted: true,
+          recordVoiceConsent: true,
+        ),
+        recordingFactory: recordingFactory,
+      );
+      await advanceToStep(tester, container, 6);
+
+      expect(find.text('Optional voice playback'), findsOneWidget);
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+      );
+      final recorder = recordingFactory.latest;
+      expect(recorder.isRecording, isTrue);
+
+      await tapText(tester, 'Use the non-recording alternative');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Optional voice playback'), findsNothing);
+      expect(recorder.isRecording, isFalse);
+      expect(recorder.disposed, isTrue);
+      expect(
+        find.byKey(const ValueKey<String>('fallback_option_a1_w1_d1_s06_1')),
+        findsOneWidget,
+      );
+
+      // Turning the alternative off mounts a fresh recorder.
+      await tapText(tester, 'Use the non-recording alternative');
+      await tester.pumpAndSettle();
+      expect(find.text('Optional voice playback'), findsOneWidget);
+      expect(recordingFactory.instances, hasLength(2));
+    },
+  );
+
   testWidgets('supports the non-recording speaking alternative', (
     tester,
   ) async {
@@ -691,6 +1339,56 @@ void main() {
     expect(find.text('Nicely done!'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'renders and operates the recorder at 320x568 with 1.8x text in dark mode',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final container = await pumpPlayer(
+        tester,
+        theme: AppTheme.dark(),
+        preferences: const LearnerPreferences(
+          onboardingCompleted: true,
+          recordVoiceConsent: true,
+        ),
+      );
+      await advanceToStep(tester, container, 9);
+      expect(find.text('Optional voice playback'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+      );
+      expect(find.textContaining('Recording…'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tapWhileRecording(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_stop')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Temporary clip ready'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tapFinder(
+        tester,
+        find.byKey(const ValueKey<String>('voice_recorder_delete')),
+      );
+      expect(find.text('Temporary clip deleted.'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('voice_recorder_start')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'renders listening detail questions at 320x568 with 1.8x text in dark mode',

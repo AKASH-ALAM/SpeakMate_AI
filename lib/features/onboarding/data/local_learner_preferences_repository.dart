@@ -85,6 +85,7 @@ class LocalLearnerPreferencesRepository
   static const String keyDailyTarget = 'sm_pref_v1_daily_target';
   static const String keyBanglaEnabled = 'sm_pref_v1_bangla_enabled';
   static const String keyNonRecordingMode = 'sm_pref_v1_non_recording_mode';
+  static const String keyRecordVoiceConsent = 'sm_pref_v1_record_voice_consent';
   static const String keyLeaderboardOptIn = 'sm_pref_v1_leaderboard_opt_in';
 
   static const Set<String> _allKeys = {
@@ -94,6 +95,7 @@ class LocalLearnerPreferencesRepository
     keyDailyTarget,
     keyBanglaEnabled,
     keyNonRecordingMode,
+    keyRecordVoiceConsent,
     keyLeaderboardOptIn,
   };
 
@@ -107,6 +109,7 @@ class LocalLearnerPreferencesRepository
     final dailyTargetKey = await _store.getString(keyDailyTarget);
     final banglaEnabled = await _store.getBool(keyBanglaEnabled);
     final nonRecordingMode = await _store.getBool(keyNonRecordingMode);
+    final recordVoiceConsent = await _store.getBool(keyRecordVoiceConsent);
     final leaderboardOptIn = await _store.getBool(keyLeaderboardOptIn);
 
     return LearnerPreferences(
@@ -122,6 +125,8 @@ class LocalLearnerPreferencesRepository
       preferNonRecordingMode:
           nonRecordingMode ??
           LearnerPreferences.defaults.preferNonRecordingMode,
+      recordVoiceConsent:
+          recordVoiceConsent ?? LearnerPreferences.defaults.recordVoiceConsent,
       leaderboardOptIn:
           leaderboardOptIn ?? LearnerPreferences.defaults.leaderboardOptIn,
     );
@@ -147,6 +152,7 @@ class LocalLearnerPreferencesRepository
       keyNonRecordingMode,
       preferences.preferNonRecordingMode,
     );
+    await _store.setBool(keyRecordVoiceConsent, preferences.recordVoiceConsent);
     await _store.setBool(keyLeaderboardOptIn, preferences.leaderboardOptIn);
   }
 

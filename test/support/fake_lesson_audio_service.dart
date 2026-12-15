@@ -41,6 +41,8 @@ class FakeLessonAudioService implements LessonAudioService {
   int pauseCount = 0;
   int replayCount = 0;
   String? lastAssetKey;
+  String? lastFilePath;
+  int fileLoadCount = 0;
   final List<Duration> seeks = <Duration>[];
   final List<double> speeds = <double>[];
 
@@ -54,6 +56,27 @@ class FakeLessonAudioService implements LessonAudioService {
   Future<void> load(String assetKey) async {
     loadCount++;
     lastAssetKey = assetKey;
+    lastFilePath = null;
+    emit(const LessonAudioState(status: LessonAudioPlaybackStatus.loading));
+    if (failLoad) {
+      emit(
+        const LessonAudioState(
+          status: LessonAudioPlaybackStatus.error,
+          errorMessage: 'Audio could not be loaded. Please try again.',
+        ),
+      );
+      return;
+    }
+    if (autoReadyOnLoad) {
+      emit(loadedState);
+    }
+  }
+
+  @override
+  Future<void> loadFile(String filePath) async {
+    fileLoadCount++;
+    lastFilePath = filePath;
+    lastAssetKey = null;
     emit(const LessonAudioState(status: LessonAudioPlaybackStatus.loading));
     if (failLoad) {
       emit(

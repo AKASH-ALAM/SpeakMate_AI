@@ -5,6 +5,7 @@ import 'package:speakmate_ai/core/widgets/sm_selection_card.dart';
 import 'package:speakmate_ai/core/widgets/sm_status_chip.dart';
 import 'package:speakmate_ai/features/lessons/application/lesson_session_notifier.dart';
 import 'package:speakmate_ai/features/lessons/domain/lesson_models.dart';
+import 'package:speakmate_ai/features/lessons/presentation/widgets/lesson_voice_recorder_card.dart';
 import 'package:speakmate_ai/features/onboarding/domain/learner_preferences.dart';
 
 class LessonStepInteractionCard extends ConsumerWidget {
@@ -380,6 +381,7 @@ class LessonStepInteractionCard extends ConsumerWidget {
             stageIndex: session.speakingStageIndex,
             chunkIndex: session.speakingChunkIndex,
             showBangla: showBangla,
+            recordVoiceConsent: preferences.recordVoiceConsent,
             onSpokeAloudChanged: notifier.markSpokeAloud,
           ),
       ],
@@ -506,6 +508,7 @@ class _SpeakingPractice extends StatelessWidget {
     required this.stageIndex,
     required this.chunkIndex,
     required this.showBangla,
+    required this.recordVoiceConsent,
     required this.onSpokeAloudChanged,
   });
 
@@ -516,6 +519,7 @@ class _SpeakingPractice extends StatelessWidget {
   final int stageIndex;
   final int chunkIndex;
   final bool showBangla;
+  final bool recordVoiceConsent;
   final ValueChanged<bool> onSpokeAloudChanged;
 
   @override
@@ -524,6 +528,8 @@ class _SpeakingPractice extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final roleplay = step.roleplayScenario;
     final stage = currentStage;
+    final isListenOnlyStage = stage?.kind == LessonSpeakingStageKind.listen;
+    final showRecorder = recordVoiceConsent && !isListenOnlyStage && !isLocked;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -600,6 +606,15 @@ class _SpeakingPractice extends StatelessWidget {
           _RoleplayBrief(roleplay: roleplay, showBangla: showBangla),
           const SizedBox(height: AppSpacing.md),
         ],
+        if (showRecorder) ...[
+          LessonVoiceRecorderCard(
+            key: ValueKey<String>(
+              'voice_recorder_${step.id}_${stage?.id ?? 'legacy'}_'
+              '${stageIndex}_$chunkIndex',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         Card(
           child: CheckboxListTile.adaptive(
             key: ValueKey<String>('speaking_confirm_${step.id}'),
@@ -613,8 +628,12 @@ class _SpeakingPractice extends StatelessWidget {
                   ? 'I said this aloud'
                   : _speakingConfirmationLabel(stage.kind),
             ),
-            subtitle: const Text(
-              'Self-check only. This build does not record or upload your voice.',
+            subtitle: Text(
+              showRecorder
+                  ? 'Self-check only. The optional recording above stays on '
+                        'this device and is never uploaded.'
+                  : 'Self-check only. No voice recording is on for this '
+                        'activity.',
             ),
           ),
         ),

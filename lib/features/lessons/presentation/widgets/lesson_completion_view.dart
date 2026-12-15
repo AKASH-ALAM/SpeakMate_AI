@@ -354,8 +354,10 @@ class LessonCompletionView extends ConsumerWidget {
                         child: Text(
                           'This summary tracks completion and first-try accuracy '
                           'for this practice session only. It is not a CEFR '
-                          'certificate, XP stays separate from exam marks, and no '
-                          'voice audio is recorded or stored in this build.',
+                          'certificate, and XP stays separate from exam marks. '
+                          'Optional voice recordings stay temporary in this '
+                          'device cache, are never uploaded, and are not saved '
+                          'with your progress.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
