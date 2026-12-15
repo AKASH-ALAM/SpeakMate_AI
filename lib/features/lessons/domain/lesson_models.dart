@@ -125,6 +125,27 @@ enum ExerciseInteractionType {
   }
 }
 
+enum LessonDictationItemKind {
+  gapFill('gap_fill'),
+  dictation('dictation');
+
+  const LessonDictationItemKind(this.wireName);
+
+  final String wireName;
+
+  static LessonDictationItemKind parse(Object? raw, String fieldPath) {
+    final value = _requireString(raw, fieldPath);
+    for (final item in LessonDictationItemKind.values) {
+      if (item.wireName == value) {
+        return item;
+      }
+    }
+    throw LessonFormatException(
+      'Unknown LessonDictationItemKind "$value" at $fieldPath.',
+    );
+  }
+}
+
 enum ReviewDecision {
   pending('pending'),
   approved('approved'),
@@ -825,6 +846,95 @@ class LessonListeningQuestion {
   };
 }
 
+/// A single dictation or gap-fill check inside an active-listening step.
+/// Gap-fill prompts must contain exactly one `____` blank; dictation prompts
+/// ask the learner to type a whole sentence or phrase they hear.
+@immutable
+class LessonDictationItem {
+  const LessonDictationItem({
+    required this.id,
+    required this.kind,
+    required this.promptEn,
+    required this.canonicalAnswer,
+    this.acceptedVariants = const <String>[],
+    required this.feedbackOnSuccessEn,
+    required this.feedbackOnSuccessBn,
+    required this.explanationBn,
+  });
+
+  factory LessonDictationItem.fromJson(
+    Map<String, Object?> json, {
+    required String path,
+  }) {
+    return LessonDictationItem(
+      id: _requireString(json['id'], '$path.id'),
+      kind: LessonDictationItemKind.parse(json['kind'], '$path.kind'),
+      promptEn: _requireString(json['promptEn'], '$path.promptEn'),
+      canonicalAnswer: _requireString(
+        json['canonicalAnswer'],
+        '$path.canonicalAnswer',
+      ),
+      acceptedVariants: List<String>.unmodifiable(
+        _optionalStringList(json['acceptedVariants'], '$path.acceptedVariants'),
+      ),
+      feedbackOnSuccessEn: _requireString(
+        json['feedbackOnSuccessEn'],
+        '$path.feedbackOnSuccessEn',
+      ),
+      feedbackOnSuccessBn: _requireString(
+        json['feedbackOnSuccessBn'],
+        '$path.feedbackOnSuccessBn',
+      ),
+      explanationBn: _requireString(
+        json['explanationBn'],
+        '$path.explanationBn',
+      ),
+    );
+  }
+
+  final String id;
+  final LessonDictationItemKind kind;
+  final String promptEn;
+  final String canonicalAnswer;
+  final List<String> acceptedVariants;
+  final String feedbackOnSuccessEn;
+  final String feedbackOnSuccessBn;
+  final String explanationBn;
+
+  LessonDictationItem copyWith({
+    String? id,
+    LessonDictationItemKind? kind,
+    String? promptEn,
+    String? canonicalAnswer,
+    List<String>? acceptedVariants,
+    String? feedbackOnSuccessEn,
+    String? feedbackOnSuccessBn,
+    String? explanationBn,
+  }) {
+    return LessonDictationItem(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      promptEn: promptEn ?? this.promptEn,
+      canonicalAnswer: canonicalAnswer ?? this.canonicalAnswer,
+      acceptedVariants: acceptedVariants ?? this.acceptedVariants,
+      feedbackOnSuccessEn: feedbackOnSuccessEn ?? this.feedbackOnSuccessEn,
+      feedbackOnSuccessBn: feedbackOnSuccessBn ?? this.feedbackOnSuccessBn,
+      explanationBn: explanationBn ?? this.explanationBn,
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'kind': kind.wireName,
+    'promptEn': promptEn,
+    'canonicalAnswer': canonicalAnswer,
+    'acceptedVariants': acceptedVariants,
+    'feedbackOnSuccessEn': feedbackOnSuccessEn,
+    'feedbackOnSuccessBn': feedbackOnSuccessBn,
+    'explanationBn': explanationBn,
+  };
+}
+
 @immutable
 class LessonStep {
   const LessonStep({
@@ -844,6 +954,7 @@ class LessonStep {
     this.options = const <String>[],
     this.correctOptionIndex,
     this.detailQuestions = const <LessonListeningQuestion>[],
+    this.dictationItems = const <LessonDictationItem>[],
     this.canonicalAnswer,
     this.acceptedVariants = const <String>[],
     this.wordBank = const <String>[],
@@ -873,6 +984,16 @@ class LessonStep {
         LessonListeningQuestion.fromJson(
           _requireMap(rawDetailQuestions[i], '$path.detailQuestions[$i]'),
           path: '$path.detailQuestions[$i]',
+        ),
+    ];
+    final rawDictationItems = json['dictationItems'] == null
+        ? const <Object?>[]
+        : _requireList(json['dictationItems'], '$path.dictationItems');
+    final parsedDictationItems = <LessonDictationItem>[
+      for (var i = 0; i < rawDictationItems.length; i++)
+        LessonDictationItem.fromJson(
+          _requireMap(rawDictationItems[i], '$path.dictationItems[$i]'),
+          path: '$path.dictationItems[$i]',
         ),
     ];
 
@@ -909,6 +1030,9 @@ class LessonStep {
       ),
       detailQuestions: List<LessonListeningQuestion>.unmodifiable(
         parsedDetailQuestions,
+      ),
+      dictationItems: List<LessonDictationItem>.unmodifiable(
+        parsedDictationItems,
       ),
       canonicalAnswer: _optionalString(
         json['canonicalAnswer'],
@@ -982,6 +1106,7 @@ class LessonStep {
   final List<String> options;
   final int? correctOptionIndex;
   final List<LessonListeningQuestion> detailQuestions;
+  final List<LessonDictationItem> dictationItems;
   final String? canonicalAnswer;
   final List<String> acceptedVariants;
   final List<String> wordBank;
@@ -998,6 +1123,8 @@ class LessonStep {
 
   bool get hasDetailQuestions => detailQuestions.isNotEmpty;
 
+  bool get hasDictationItems => dictationItems.isNotEmpty;
+
   /// The main-idea question plus any detail questions. Always at least 1.
   int get comprehensionQuestionCount => 1 + detailQuestions.length;
 
@@ -1008,6 +1135,15 @@ class LessonStep {
       return null;
     }
     return detailQuestions[questionIndex - 1];
+  }
+
+  /// Returns the dictation or gap-fill item for a 0-based item index, or null
+  /// when out of range.
+  LessonDictationItem? dictationItemAt(int itemIndex) {
+    if (itemIndex < 0 || itemIndex >= dictationItems.length) {
+      return null;
+    }
+    return dictationItems[itemIndex];
   }
 
   LessonStep copyWith({
@@ -1029,6 +1165,7 @@ class LessonStep {
     int? correctOptionIndex,
     bool clearCorrectOptionIndex = false,
     List<LessonListeningQuestion>? detailQuestions,
+    List<LessonDictationItem>? dictationItems,
     String? canonicalAnswer,
     bool clearCanonicalAnswer = false,
     List<String>? acceptedVariants,
@@ -1069,6 +1206,7 @@ class LessonStep {
           ? null
           : (correctOptionIndex ?? this.correctOptionIndex),
       detailQuestions: detailQuestions ?? this.detailQuestions,
+      dictationItems: dictationItems ?? this.dictationItems,
       canonicalAnswer: clearCanonicalAnswer
           ? null
           : (canonicalAnswer ?? this.canonicalAnswer),
@@ -1112,6 +1250,7 @@ class LessonStep {
     'detailQuestions': [
       for (final question in detailQuestions) question.toJson(),
     ],
+    'dictationItems': [for (final item in dictationItems) item.toJson()],
     'canonicalAnswer': canonicalAnswer,
     'acceptedVariants': acceptedVariants,
     'wordBank': wordBank,

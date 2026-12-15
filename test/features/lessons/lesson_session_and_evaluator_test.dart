@@ -172,18 +172,69 @@ void main() {
     });
 
     test(
-      'dictation accepts case, spacing, and terminal punctuation variants',
+      'dictation items ignore punctuation/case and accept wording variants',
       () {
         final dictation = stepOf(LessonStepType.activeListeningDictation);
+        expect(dictation.dictationItems, hasLength(2));
+        final firstItem = dictation.dictationItems[0];
+        expect(firstItem.kind, LessonDictationItemKind.dictation);
+
+        final correct = LessonAnswerEvaluator.evaluateDictationItem(
+          firstItem,
+          '  i\u2019m fine thank you! ',
+        );
+        expect(correct.isCorrect, isTrue);
+        expect(correct.feedbackEn, contains("I'm fine"));
+        expect(correct.expectedAnswerDisplay, isNull);
+
+        final variant = LessonAnswerEvaluator.evaluateDictationItem(
+          firstItem,
+          'I am fine thank you',
+        );
+        expect(variant.isCorrect, isTrue);
+
+        final wrong = LessonAnswerEvaluator.evaluateDictationItem(
+          firstItem,
+          'I am fine',
+        );
+        expect(wrong.isCorrect, isFalse);
+        expect(wrong.expectedAnswerDisplay, firstItem.canonicalAnswer);
+        expect(wrong.feedbackBn, firstItem.explanationBn);
+
+        final gapFill = dictation.dictationItems[1];
+        expect(gapFill.kind, LessonDictationItemKind.gapFill);
+        final gapCorrect = LessonAnswerEvaluator.evaluateDictationItem(
+          gapFill,
+          'nice to meet you.',
+        );
+        expect(gapCorrect.isCorrect, isTrue);
+        final gapWrong = LessonAnswerEvaluator.evaluateDictationItem(
+          gapFill,
+          'nice to see you',
+        );
+        expect(gapWrong.isCorrect, isFalse);
+        expect(gapWrong.expectedAnswerDisplay, 'Nice to meet you');
+      },
+    );
+
+    test(
+      'legacy single-answer text input still evaluates canonical answer',
+      () {
+        final dictation = stepOf(LessonStepType.activeListeningDictation);
+        final legacy = dictation.copyWith(
+          dictationItems: const <LessonDictationItem>[],
+          canonicalAnswer: 'Nice to meet you',
+          acceptedVariants: const <String>[],
+        );
 
         final correct = LessonAnswerEvaluator.evaluate(
-          dictation,
-          const StepSubmission(textResponse: '  nice   TO meet you. '),
+          legacy,
+          const StepSubmission(textResponse: 'nice to meet you.'),
         );
         expect(correct.isCorrect, isTrue);
 
         final wrong = LessonAnswerEvaluator.evaluate(
-          dictation,
+          legacy,
           const StepSubmission(textResponse: 'Nice to see you'),
         );
         expect(wrong.isCorrect, isFalse);
@@ -402,6 +453,81 @@ void main() {
       },
     );
 
+    test('walks dictation and gap-fill items before revealing transcript', () {
+      final dictation = stepOf(LessonStepType.activeListeningDictation);
+      notifier.advanceToNextStep(pack);
+      notifier.advanceToNextStep(pack);
+      expect(state.currentStepIndex, 2);
+      expect(state.dictationItemIndex, 0);
+      expect(state.transcriptRevealed, isFalse);
+      expect(
+        state.currentDictationItem(dictation)?.id,
+        dictation.dictationItems[0].id,
+      );
+      expect(state.hasMoreDictationItems(dictation), isTrue);
+
+      notifier.updateTextInput(dictation.dictationItems[0].canonicalAnswer);
+      notifier.checkCurrentStep(dictation, preferences: preferences);
+      expect(state.latestEvaluation?.isCorrect, isTrue);
+      expect(state.transcriptRevealed, isFalse);
+      expect(state.stepRecords[dictation.id]!.attemptsCount, 1);
+
+      notifier.advanceToNextDictationItem(dictation);
+      expect(state.dictationItemIndex, 1);
+      expect(state.textInput, isEmpty);
+      expect(state.latestEvaluation, isNull);
+      expect(state.hasMoreDictationItems(dictation), isFalse);
+      expect(
+        state.currentDictationItem(dictation)?.id,
+        dictation.dictationItems[1].id,
+      );
+
+      notifier.updateTextInput(dictation.dictationItems[1].canonicalAnswer);
+      notifier.checkCurrentStep(dictation, preferences: preferences);
+      expect(state.latestEvaluation?.isCorrect, isTrue);
+      expect(state.transcriptRevealed, isTrue);
+      expect(state.stepRecords[dictation.id]!.correctOnFirstAttempt, isTrue);
+      expect(state.stepRecords[dictation.id]!.attemptsCount, 2);
+
+      notifier.advanceToNextStep(pack);
+      expect(state.currentStepIndex, 3);
+      expect(state.dictationItemIndex, 0);
+      expect(state.transcriptRevealed, isFalse);
+    });
+
+    test('a dictation miss flags the step and blocks advancing', () {
+      final dictation = stepOf(LessonStepType.activeListeningDictation);
+      notifier.advanceToNextStep(pack);
+      notifier.advanceToNextStep(pack);
+
+      notifier.updateTextInput('I am fine');
+      notifier.checkCurrentStep(dictation, preferences: preferences);
+      expect(state.latestEvaluation?.isCorrect, isFalse);
+      expect(state.transcriptRevealed, isFalse);
+      expect(state.stepRecords[dictation.id]!.correctOnFirstAttempt, isFalse);
+      expect(state.stepRecords[dictation.id]!.attemptsCount, 1);
+      expect(
+        state.reviewRecommendedRecords.map((item) => item.stepId),
+        contains(dictation.id),
+      );
+
+      // A wrong dictation answer must not advance to the next item.
+      notifier.advanceToNextDictationItem(dictation);
+      expect(state.dictationItemIndex, 0);
+
+      notifier.retryCurrentStep();
+      notifier.updateTextInput(dictation.dictationItems[0].canonicalAnswer);
+      notifier.checkCurrentStep(dictation, preferences: preferences);
+      expect(state.latestEvaluation?.isCorrect, isTrue);
+      expect(state.transcriptRevealed, isFalse);
+      expect(state.stepRecords[dictation.id]!.attemptsCount, 2);
+      expect(state.stepRecords[dictation.id]!.correctOnFirstAttempt, isFalse);
+
+      notifier.advanceToNextDictationItem(dictation);
+      expect(state.dictationItemIndex, 1);
+      expect(state.transcriptRevealed, isFalse);
+    });
+
     test('non-recording fallback is used and the override resets per step', () {
       for (var i = 0; i < 5; i++) {
         notifier.advanceToNextStep(pack);
@@ -483,6 +609,20 @@ void main() {
 }
 
 void _submitCorrectAnswer(LessonSessionNotifier notifier, LessonStep step) {
+  if (step.hasDictationItems) {
+    for (var i = 0; i < step.dictationItems.length; i++) {
+      if (i > 0) {
+        notifier.advanceToNextDictationItem(step);
+      }
+      notifier.updateTextInput(step.dictationItems[i].canonicalAnswer);
+      notifier.checkCurrentStep(
+        step,
+        preferences: const LearnerPreferences(onboardingCompleted: true),
+      );
+    }
+    return;
+  }
+
   switch (step.interactionType) {
     case ExerciseInteractionType.singleChoice:
       notifier.selectOption(step.correctOptionIndex!);

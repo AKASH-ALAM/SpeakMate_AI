@@ -465,6 +465,81 @@ abstract final class LessonSchemaValidator {
         }
       }
 
+      // Dictation and gap-fill items belong to a listening text-input step.
+      if (step.dictationItems.isNotEmpty) {
+        if (!step.stepType.isListeningComprehension ||
+            step.interactionType != ExerciseInteractionType.textInput ||
+            step.audioAssetId == null ||
+            step.audioAssetId!.trim().isEmpty) {
+          addIssue(
+            'dictation_items_require_listening_text_input',
+            '$path.dictationItems',
+            'Dictation and gap-fill items require a text-input listening step with an audio asset.',
+          );
+        }
+        if (step.detailQuestions.isNotEmpty) {
+          addIssue(
+            'mixed_detail_and_dictation_items',
+            '$path.dictationItems',
+            'A listening step cannot mix detailQuestions and dictationItems.',
+          );
+        }
+
+        final dictationItemIds = <String>{};
+        for (var d = 0; d < step.dictationItems.length; d++) {
+          final item = step.dictationItems[d];
+          final itemPath = '$path.dictationItems[$d]';
+          final normalizedItemId = item.id.trim();
+          if (normalizedItemId.isEmpty) {
+            addIssue(
+              'empty_required_field',
+              '$itemPath.id',
+              'Dictation item ID must not be empty.',
+            );
+          } else if (!dictationItemIds.add(normalizedItemId)) {
+            addIssue(
+              'duplicate_dictation_item_id',
+              '$itemPath.id',
+              'Duplicate dictation item ID "$normalizedItemId".',
+            );
+          }
+          requireNonEmpty(item.promptEn, '$itemPath.promptEn');
+          if (item.kind == LessonDictationItemKind.gapFill &&
+              '____'.allMatches(item.promptEn).length != 1) {
+            addIssue(
+              'gap_fill_prompt_missing_blank',
+              '$itemPath.promptEn',
+              'Gap-fill prompts must include exactly one "____" blank.',
+            );
+          }
+          if (item.canonicalAnswer.trim().isEmpty) {
+            addIssue(
+              'missing_dictation_answer',
+              '$itemPath.canonicalAnswer',
+              'Dictation and gap-fill items must provide a non-empty canonicalAnswer.',
+            );
+          }
+          for (var a = 0; a < item.acceptedVariants.length; a++) {
+            if (item.acceptedVariants[a].trim().isEmpty) {
+              addIssue(
+                'empty_accepted_variant',
+                '$itemPath.acceptedVariants[$a]',
+                'Accepted answer variants must not contain empty strings.',
+              );
+            }
+          }
+          requireNonEmpty(
+            item.feedbackOnSuccessEn,
+            '$itemPath.feedbackOnSuccessEn',
+          );
+          requireNonEmpty(
+            item.feedbackOnSuccessBn,
+            '$itemPath.feedbackOnSuccessBn',
+          );
+          requireNonEmpty(item.explanationBn, '$itemPath.explanationBn');
+        }
+      }
+
       // Interaction type rules
       switch (step.interactionType) {
         case ExerciseInteractionType.singleChoice:
@@ -477,8 +552,9 @@ abstract final class LessonSchemaValidator {
             addIssue: addIssue,
           );
         case ExerciseInteractionType.textInput:
-          if (step.canonicalAnswer == null ||
-              step.canonicalAnswer!.trim().isEmpty) {
+          if (step.dictationItems.isEmpty &&
+              (step.canonicalAnswer == null ||
+                  step.canonicalAnswer!.trim().isEmpty)) {
             addIssue(
               'missing_canonical_answer',
               '$path.canonicalAnswer',

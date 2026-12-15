@@ -264,6 +264,7 @@ class _LessonActionBar extends ConsumerWidget {
     final isSummaryStep =
         step.interactionType == ExerciseInteractionType.summaryReview;
     final hasMoreQuestions = session.hasMoreComprehensionQuestions(step);
+    final hasMoreDictationItems = session.hasMoreDictationItems(step);
     final submission = session.buildSubmission(preferences, step);
     final canSubmit = LessonAnswerEvaluator.canSubmit(step, submission);
 
@@ -307,10 +308,16 @@ class _LessonActionBar extends ConsumerWidget {
             )
           : null;
       primary = SmPrimaryButton(
-        label: hasMoreQuestions ? 'Next Question' : 'Next Step',
+        label: hasMoreQuestions
+            ? 'Next Question'
+            : hasMoreDictationItems
+            ? 'Next Item'
+            : 'Next Step',
         icon: Icons.arrow_forward,
         onPressed: hasMoreQuestions
             ? () => notifier.advanceToNextListeningQuestion(step)
+            : hasMoreDictationItems
+            ? () => notifier.advanceToNextDictationItem(step)
             : () => notifier.advanceToNextStep(pack),
       );
     } else {
@@ -385,8 +392,9 @@ String _submitHint(
   return switch (step.interactionType) {
     ExerciseInteractionType.singleChoice =>
       'Choose one option to check your answer.',
-    ExerciseInteractionType.textInput =>
-      'Type the missing phrase to check your answer.',
+    ExerciseInteractionType.textInput => _textInputSubmitHint(
+      session.currentDictationItem(step),
+    ),
     ExerciseInteractionType.wordOrder =>
       'Build your sentence from the word bank first.',
     ExerciseInteractionType.speakingPrompt =>
@@ -395,4 +403,13 @@ String _submitHint(
           : 'Tick "I said this aloud" after practising to check your answer.',
     ExerciseInteractionType.summaryReview => 'Finish the lesson when ready.',
   };
+}
+
+String _textInputSubmitHint(LessonDictationItem? item) {
+  if (item == null) {
+    return 'Type the missing phrase to check your answer.';
+  }
+  return item.kind == LessonDictationItemKind.gapFill
+      ? 'Type the missing words to check your answer.'
+      : 'Type the sentence you hear to check your answer.';
 }

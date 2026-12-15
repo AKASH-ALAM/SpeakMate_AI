@@ -231,6 +231,73 @@ void main() {
     expect(find.text('Step 3 of 11'), findsOneWidget);
   });
 
+  testWidgets('guides the learner through dictation and gap-fill items', (
+    tester,
+  ) async {
+    useTallViewport(tester);
+    final container = await pumpPlayer(tester);
+    final notifier = container.read(lessonSessionProvider.notifier);
+
+    notifier.advanceToNextStep(pack);
+    notifier.advanceToNextStep(pack);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Step 3 of 11'), findsOneWidget);
+    expect(
+      find.text(
+        'Transcript hidden until you complete all 2 dictation checks. '
+        'Replay the clip as needed.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Dictation 1 of 2'), findsOneWidget);
+    final firstItem = pack.steps[2].dictationItems[0];
+    expect(find.text(firstItem.promptEn), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(ValueKey<String>('text_input_a1_w1_d1_s03_${firstItem.id}')),
+      'I am fine',
+    );
+    await tester.pump();
+    await tapText(tester, 'Check Answer');
+    expect(find.text('Almost there — check the exact wording'), findsOneWidget);
+    expect(
+      find.text('Expected answer: ${firstItem.canonicalAnswer}'),
+      findsOneWidget,
+    );
+
+    await tapText(tester, 'Try Again');
+    await tester.enterText(
+      find.byKey(ValueKey<String>('text_input_a1_w1_d1_s03_${firstItem.id}')),
+      'I am fine, thank you',
+    );
+    await tester.pump();
+    await tapText(tester, 'Check Answer');
+    expect(find.text('Nicely done!'), findsOneWidget);
+    expect(
+      find.textContaining('Transcript hidden until you complete all 2'),
+      findsOneWidget,
+    );
+    await tapText(tester, 'Next Item');
+
+    final secondItem = pack.steps[2].dictationItems[1];
+    expect(find.text('Gap-fill 2 of 2'), findsOneWidget);
+    expect(find.text(secondItem.promptEn), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(ValueKey<String>('text_input_a1_w1_d1_s03_${secondItem.id}')),
+      'nice to meet you.',
+    );
+    await tester.pump();
+    await tapText(tester, 'Check Answer');
+    expect(find.text('Nicely done!'), findsOneWidget);
+    expect(find.text('Transcript (English)'), findsOneWidget);
+    expect(find.text('Next Step'), findsOneWidget);
+
+    await tapText(tester, 'Next Step');
+    expect(find.text('Step 4 of 11'), findsOneWidget);
+  });
+
   testWidgets('shows the loading state until the clip is ready', (
     tester,
   ) async {
@@ -481,9 +548,58 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets(
+    'renders dictation and gap-fill items at 320x568 with 1.8x text in dark mode',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final container = await pumpPlayer(tester, theme: AppTheme.dark());
+      final notifier = container.read(lessonSessionProvider.notifier);
+      final dictation = pack.steps[2];
+
+      notifier.advanceToNextStep(pack);
+      notifier.advanceToNextStep(pack);
+      await tester.pumpAndSettle();
+      expect(find.text('Dictation 1 of 2'), findsOneWidget);
+      expect(find.text(dictation.dictationItems[0].promptEn), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      notifier.updateTextInput(dictation.dictationItems[0].canonicalAnswer);
+      notifier.checkCurrentStep(
+        dictation,
+        preferences: const LearnerPreferences(onboardingCompleted: true),
+      );
+      await tester.pumpAndSettle();
+      notifier.advanceToNextDictationItem(dictation);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gap-fill 2 of 2'), findsOneWidget);
+      expect(find.text(dictation.dictationItems[1].promptEn), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 void submitCorrectAnswer(LessonSessionNotifier notifier, LessonStep step) {
+  if (step.hasDictationItems) {
+    for (var i = 0; i < step.dictationItems.length; i++) {
+      if (i > 0) {
+        notifier.advanceToNextDictationItem(step);
+      }
+      notifier.updateTextInput(step.dictationItems[i].canonicalAnswer);
+      notifier.checkCurrentStep(
+        step,
+        preferences: const LearnerPreferences(onboardingCompleted: true),
+      );
+    }
+    return;
+  }
+
   switch (step.interactionType) {
     case ExerciseInteractionType.singleChoice:
       notifier.selectOption(step.correctOptionIndex!);

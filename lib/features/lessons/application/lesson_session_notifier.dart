@@ -32,6 +32,7 @@ class LessonSessionState {
     this.requestedPreviewNodeId,
     this.currentStepIndex = 0,
     this.listeningQuestionIndex = 0,
+    this.dictationItemIndex = 0,
     this.selectedOptionIndex,
     this.textInput = '',
     this.selectedWordBankIndices = const <int>[],
@@ -47,6 +48,7 @@ class LessonSessionState {
   final String? requestedPreviewNodeId;
   final int currentStepIndex;
   final int listeningQuestionIndex;
+  final int dictationItemIndex;
   final int? selectedOptionIndex;
   final String textInput;
   final List<int> selectedWordBankIndices;
@@ -68,6 +70,15 @@ class LessonSessionState {
   bool hasMoreComprehensionQuestions(LessonStep step) =>
       step.hasDetailQuestions &&
       listeningQuestionIndex + 1 < step.comprehensionQuestionCount;
+
+  /// The dictation or gap-fill item currently being asked, or null when the
+  /// step has no dictation items or the index is out of range.
+  LessonDictationItem? currentDictationItem(LessonStep step) =>
+      step.dictationItemAt(dictationItemIndex);
+
+  bool hasMoreDictationItems(LessonStep step) =>
+      step.hasDictationItems &&
+      dictationItemIndex + 1 < step.dictationItems.length;
 
   StepSubmission buildSubmission(
     LearnerPreferences preferences,
@@ -100,6 +111,7 @@ class LessonSessionState {
     bool clearRequestedPreviewNodeId = false,
     int? currentStepIndex,
     int? listeningQuestionIndex,
+    int? dictationItemIndex,
     int? selectedOptionIndex,
     bool clearSelectedOptionIndex = false,
     String? textInput,
@@ -121,6 +133,7 @@ class LessonSessionState {
       currentStepIndex: currentStepIndex ?? this.currentStepIndex,
       listeningQuestionIndex:
           listeningQuestionIndex ?? this.listeningQuestionIndex,
+      dictationItemIndex: dictationItemIndex ?? this.dictationItemIndex,
       selectedOptionIndex: clearSelectedOptionIndex
           ? null
           : (selectedOptionIndex ?? this.selectedOptionIndex),
@@ -221,18 +234,29 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
     }
 
     final detailQuestion = state.currentDetailQuestion(step);
-    final evaluation = detailQuestion == null
-        ? LessonAnswerEvaluator.evaluate(step, submission)
-        : LessonAnswerEvaluator.evaluateListeningDetailQuestion(
+    final dictationItem = state.currentDictationItem(step);
+    final evaluation = detailQuestion != null
+        ? LessonAnswerEvaluator.evaluateListeningDetailQuestion(
             detailQuestion,
             submission.selectedOptionIndex,
-          );
-    // The transcript stays hidden while more comprehension questions remain so
-    // detail practice is still listening practice.
-    final revealsTranscript =
-        !step.stepType.isListeningComprehension ||
+          )
+        : dictationItem != null
+        ? LessonAnswerEvaluator.evaluateDictationItem(
+            dictationItem,
+            submission.textResponse,
+          )
+        : LessonAnswerEvaluator.evaluate(step, submission);
+    // The transcript stays hidden while more listening checks remain so detail
+    // and dictation practice is still listening practice.
+    final finishedDetailQuestions =
         !step.hasDetailQuestions ||
         state.listeningQuestionIndex + 1 >= step.comprehensionQuestionCount;
+    final finishedDictationItems =
+        !step.hasDictationItems ||
+        state.dictationItemIndex + 1 >= step.dictationItems.length;
+    final revealsTranscript =
+        !step.stepType.isListeningComprehension ||
+        (finishedDetailQuestions && finishedDictationItems);
     final updatedRecords = Map<String, StepAttemptRecord>.from(
       state.stepRecords,
     );
@@ -285,6 +309,19 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
     );
   }
 
+  /// Moves to the next dictation or gap-fill item without leaving the step.
+  void advanceToNextDictationItem(LessonStep step) {
+    if (!state.hasMoreDictationItems(step) ||
+        state.latestEvaluation?.isCorrect != true) {
+      return;
+    }
+    state = state.copyWith(
+      dictationItemIndex: state.dictationItemIndex + 1,
+      textInput: '',
+      clearLatestEvaluation: true,
+    );
+  }
+
   void retryCurrentStep() {
     state = state.copyWith(clearLatestEvaluation: true);
   }
@@ -319,6 +356,7 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
         ),
         isLessonCompleted: true,
         listeningQuestionIndex: 0,
+        dictationItemIndex: 0,
         clearLatestEvaluation: true,
       );
       return;
@@ -327,6 +365,7 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
     state = state.copyWith(
       currentStepIndex: safeIndex + 1,
       listeningQuestionIndex: 0,
+      dictationItemIndex: 0,
       stepRecords: Map<String, StepAttemptRecord>.unmodifiable(updatedRecords),
       clearSelectedOptionIndex: true,
       textInput: '',
@@ -345,6 +384,7 @@ class LessonSessionNotifier extends Notifier<LessonSessionState> {
     state = state.copyWith(
       currentStepIndex: state.currentStepIndex - 1,
       listeningQuestionIndex: 0,
+      dictationItemIndex: 0,
       clearSelectedOptionIndex: true,
       textInput: '',
       selectedWordBankIndices: const <int>[],

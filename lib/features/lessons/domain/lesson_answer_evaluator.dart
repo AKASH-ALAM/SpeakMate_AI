@@ -47,6 +47,25 @@ abstract final class LessonAnswerEvaluator {
     return stripped.trim().toLowerCase();
   }
 
+  /// Punctuation-insensitive comparison for dictation and gap-fill answers.
+  /// Case, spacing, commas/periods, and straight vs curly apostrophes are
+  /// ignored so beginning learners can focus on hearing the words.
+  static String normalizeDictationText(String raw) {
+    final normalizedQuotes = raw
+        .replaceAll('\u2019', "'")
+        .replaceAll('\u2018', "'")
+        .replaceAll('\u201C', '"')
+        .replaceAll('\u201D', '"');
+    final withoutPunctuation = normalizedQuotes.replaceAll(
+      RegExp(r'[.,!?;:"]'),
+      ' ',
+    );
+    return withoutPunctuation
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .toLowerCase();
+  }
+
   static bool canSubmit(LessonStep step, StepSubmission submission) {
     return switch (step.interactionType) {
       ExerciseInteractionType.singleChoice =>
@@ -114,6 +133,38 @@ abstract final class LessonAnswerEvaluator {
           'continue when ready.',
       feedbackBn: question.explanationBn,
       expectedAnswerDisplay: question.correctOptionText,
+    );
+  }
+
+  /// Evaluates a full-sentence dictation or gap-fill item.
+  static StepEvaluationResult evaluateDictationItem(
+    LessonDictationItem item,
+    String learnerResponse,
+  ) {
+    final normalizedLearner = normalizeDictationText(learnerResponse);
+    final acceptedNormalized = <String>{
+      normalizeDictationText(item.canonicalAnswer),
+      for (final variant in item.acceptedVariants)
+        normalizeDictationText(variant),
+    };
+
+    if (normalizedLearner.isNotEmpty &&
+        acceptedNormalized.contains(normalizedLearner)) {
+      return StepEvaluationResult(
+        isCorrect: true,
+        headlineEn: 'Nicely done!',
+        feedbackEn: item.feedbackOnSuccessEn,
+        feedbackBn: item.feedbackOnSuccessBn,
+      );
+    }
+
+    return StepEvaluationResult(
+      isCorrect: false,
+      headlineEn: 'Almost there — check the exact wording',
+      feedbackEn:
+          'Listen to the clip again, check the missing words, and try once more.',
+      feedbackBn: item.explanationBn,
+      expectedAnswerDisplay: item.canonicalAnswer,
     );
   }
 

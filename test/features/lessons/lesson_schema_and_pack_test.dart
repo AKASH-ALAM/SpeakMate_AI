@@ -31,6 +31,7 @@ void main() {
 
         expect(loaded.id, 'a1_w1_d1');
         expect(loaded.level, CefrInspiredLevel.a1);
+        expect(loaded.version, 3);
         expect(loaded.weekNumber, 1);
         expect(loaded.dayNumber, 1);
         expect(loaded.targetVocabulary.length, 8);
@@ -56,6 +57,21 @@ void main() {
         expect(gistStep.detailQuestions.length, 2);
         expect(gistStep.comprehensionQuestionCount, 3);
         expect(gistStep.detailQuestions.first.correctOptionText, isNotEmpty);
+
+        final dictationStep = loaded.steps.firstWhere(
+          (step) => step.stepType == LessonStepType.activeListeningDictation,
+        );
+        expect(dictationStep.hasDictationItems, isTrue);
+        expect(dictationStep.dictationItems.length, 2);
+        expect(
+          dictationStep.dictationItems.map((item) => item.kind).toList(),
+          <LessonDictationItemKind>[
+            LessonDictationItemKind.dictation,
+            LessonDictationItemKind.gapFill,
+          ],
+        );
+        expect(dictationStep.dictationItems.first.canonicalAnswer, isNotEmpty);
+        expect(dictationStep.dictationItems.last.promptEn, contains('____'));
 
         // Verify all speaking steps provide a non-recording accessibility fallback
         final speakingSteps = loaded.steps.where(
@@ -216,6 +232,75 @@ void main() {
         );
       },
     );
+
+    test(
+      'rejects invalid dictation/gap-fill items and misplaced dictation items',
+      () {
+        final dictationIndex = day1Pack.steps.indexWhere(
+          (step) => step.stepType == LessonStepType.activeListeningDictation,
+        );
+        final dictationStep = day1Pack.steps[dictationIndex];
+
+        final invalidItemsSteps = List<LessonStep>.from(day1Pack.steps);
+        invalidItemsSteps[dictationIndex] = dictationStep.copyWith(
+          dictationItems: <LessonDictationItem>[
+            dictationStep.dictationItems.first.copyWith(canonicalAnswer: '   '),
+            dictationStep.dictationItems.last.copyWith(
+              promptEn: 'Missing blank here.',
+            ),
+          ],
+        );
+        final invalidItemsResult = LessonSchemaValidator.validate(
+          day1Pack.copyWith(steps: invalidItemsSteps),
+        );
+        expect(invalidItemsResult.hasCode('missing_dictation_answer'), isTrue);
+        expect(
+          invalidItemsResult.hasCode('gap_fill_prompt_missing_blank'),
+          isTrue,
+        );
+
+        final misplacedSteps = List<LessonStep>.from(day1Pack.steps);
+        final warmUpIndex = misplacedSteps.indexWhere(
+          (step) => step.stepType == LessonStepType.quickRevision,
+        );
+        misplacedSteps[warmUpIndex] = misplacedSteps[warmUpIndex].copyWith(
+          dictationItems: dictationStep.dictationItems,
+        );
+        final misplacedResult = LessonSchemaValidator.validate(
+          day1Pack.copyWith(steps: misplacedSteps),
+        );
+        expect(
+          misplacedResult.hasCode(
+            'dictation_items_require_listening_text_input',
+          ),
+          isTrue,
+        );
+
+        final mixedSteps = List<LessonStep>.from(day1Pack.steps);
+        mixedSteps[dictationIndex] = dictationStep.copyWith(
+          detailQuestions: day1Pack.steps[1].detailQuestions,
+        );
+        final mixedResult = LessonSchemaValidator.validate(
+          day1Pack.copyWith(steps: mixedSteps),
+        );
+        expect(mixedResult.hasCode('mixed_detail_and_dictation_items'), isTrue);
+      },
+    );
+
+    test('requires a canonical answer on legacy text-input steps', () {
+      final dictationIndex = day1Pack.steps.indexWhere(
+        (step) => step.stepType == LessonStepType.activeListeningDictation,
+      );
+      final mutatedSteps = List<LessonStep>.from(day1Pack.steps);
+      mutatedSteps[dictationIndex] = mutatedSteps[dictationIndex].copyWith(
+        dictationItems: const <LessonDictationItem>[],
+        clearCanonicalAnswer: true,
+      );
+      final result = LessonSchemaValidator.validate(
+        day1Pack.copyWith(steps: mutatedSteps),
+      );
+      expect(result.hasCode('missing_canonical_answer'), isTrue);
+    });
 
     test(
       'rejects speaking step without non-recording fallback and shadowing without chunks',

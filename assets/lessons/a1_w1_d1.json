@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "a1_w1_d1",
-  "version": 2,
+  "version": 3,
   "level": "a1",
   "unitId": "a1_week_1",
   "weekNumber": 1,
@@ -410,36 +410,56 @@
       "stepType": "active_listening_dictation",
       "interactionType": "text_input",
       "skill": "listening",
-      "subskill": "detail_dictation",
+      "subskill": "detail_dictation_and_gap_fill",
       "targetMinutes": 3,
       "difficulty": 1,
       "titleEn": "Active Listening & Dictation",
-      "promptEn": "Listen carefully and type the missing polite phrase: \"I'm fine, thank you. ____.\"",
-      "explanationBn": "অডিওটি মনোযোগ দিয়ে শুনে শূন্যস্থানে রাফি যে ভদ্র বাক্যটি বলেছে তা ইংরেজিতে লিখুন।",
+      "promptEn": "Listen again and complete two checks: first type the first sentence you hear, then fill in the missing phrase in the second sentence.",
+      "explanationBn": "অডিওটি আবার শুনে প্রথমে প্রথম বাক্যটি সম্পূর্ণ লিখুন, তারপর দ্বিতীয় বাক্যের শূন্যস্থান পূরণ করুন।",
       "audioAssetId": "aud_a1_w1_d1_dictation_01",
       "hideTranscriptUntilAnswered": true,
       "options": [],
       "correctOptionIndex": null,
-      "canonicalAnswer": "Nice to meet you",
-      "acceptedVariants": [
-        "Nice to meet you.",
-        "nice to meet you",
-        "nice to meet you."
-      ],
+      "canonicalAnswer": null,
+      "acceptedVariants": [],
       "wordBank": [],
       "targetPhraseEn": null,
       "practiceChunks": [],
       "roleplayScenario": null,
       "nonRecordingFallback": null,
       "keyTakeaways": [],
-      "feedbackOnSuccessEn": "Exact match! 'Nice to meet you.' is the standard polite line when meeting someone for the first time.",
-      "feedbackOnSuccessBn": "একদম ঠিক! কারও সাথে প্রথমবার পরিচিত হওয়ার সময় 'Nice to meet you.' বলা খুব স্বাভাবিক।",
+      "feedbackOnSuccessEn": "Great listening! You caught both 'I'm fine, thank you.' and 'Nice to meet you.'",
+      "feedbackOnSuccessBn": "দারুণ শুনেছেন! আপনি 'I'm fine, thank you.' এবং 'Nice to meet you.' দুটোই ধরতে পেরেছেন।",
       "targetVocabIds": [
         "vocab_im_fine_thanks",
         "vocab_nice_to_meet_you"
       ],
       "reviewEligible": true,
-      "examEligible": true
+      "examEligible": true,
+      "dictationItems": [
+        {
+          "id": "a1_w1_d1_s03_d1",
+          "kind": "dictation",
+          "promptEn": "Type the first sentence you hear.",
+          "canonicalAnswer": "I'm fine, thank you",
+          "acceptedVariants": [
+            "I am fine, thank you"
+          ],
+          "feedbackOnSuccessEn": "Exact match! The first sentence is 'I'm fine, thank you.'",
+          "feedbackOnSuccessBn": "একদম ঠিক! প্রথম বাক্যটি হলো 'I'm fine, thank you.'",
+          "explanationBn": "অডিওর শুরুতে রাফি বলছে, 'I'm fine, thank you.' — এখানে 'I am' এর সংক্ষিপ্ত রূপ 'I'm' শোনা যায়।"
+        },
+        {
+          "id": "a1_w1_d1_s03_d2",
+          "kind": "gap_fill",
+          "promptEn": "I'm fine, thank you. ____.",
+          "canonicalAnswer": "Nice to meet you",
+          "acceptedVariants": [],
+          "feedbackOnSuccessEn": "Exactly! 'Nice to meet you.' completes the polite introduction.",
+          "feedbackOnSuccessBn": "ঠিক! ভদ্রভাবে পরিচয়ের সময় 'Nice to meet you.' বলা স্বাভাবিক।",
+          "explanationBn": "অডিওতে 'thank you'-এর পরের বাক্যটি আবার শুনুন: 'Nice to meet you.'"
+        }
+      ]
     },
     {
       "id": "a1_w1_d1_s04",

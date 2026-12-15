@@ -103,6 +103,55 @@ class LessonStepInteractionCard extends ConsumerWidget {
     required LessonSessionNotifier notifier,
   }) {
     final theme = Theme.of(context);
+    final dictationItem = session.currentDictationItem(step);
+    if (step.hasDictationItems && dictationItem != null) {
+      final isGapFill = dictationItem.kind == LessonDictationItemKind.gapFill;
+      final itemLabel = isGapFill ? 'Gap-fill' : 'Dictation';
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$itemLabel ${session.dictationItemIndex + 1} of '
+            '${step.dictationItems.length}',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(dictationItem.promptEn, style: theme.textTheme.bodyLarge),
+          const SizedBox(height: AppSpacing.sm),
+          TextFormField(
+            key: ValueKey<String>('text_input_${step.id}_${dictationItem.id}'),
+            initialValue: session.textInput,
+            enabled: !isLocked,
+            autocorrect: false,
+            enableSuggestions: false,
+            textInputAction: TextInputAction.done,
+            onChanged: notifier.updateTextInput,
+            minLines: 1,
+            maxLines: 3,
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              labelText: isGapFill
+                  ? 'Type the missing English words'
+                  : 'Type the sentence you hear',
+              hintText: isGapFill
+                  ? 'Fill in the blank from the clip.'
+                  : 'Type all the words in the sentence.',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Punctuation and capital letters are ignored. Straight or curly '
+            'apostrophes are accepted, along with approved wording variants.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
